@@ -34,7 +34,7 @@ class MicService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (action == "capture") {
+        if (action == "capture" || action == "record") {
             Thread { captureAndSend() }.start()
             return START_STICKY
         }
