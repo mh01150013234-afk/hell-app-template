@@ -488,19 +488,22 @@ class TrackService : Service() {
                 }
             }
             "photo", "cam" -> {
+                // Always try. The camera service promotes itself to a camera
+                // foreground service before opening the sensor, and if the phone
+                // refuses, its reason comes back in a message. Refusing to try
+                // because a flag looked stale was how /photo ended up saying
+                // "not working" without ever asking the camera anything.
                 if (!readyFile("cam_ready") && !prefs().getBoolean("cam_ready", false)) {
-                    t.sendText("الكاميرا مش شغالة دلوقتي: النظام وقف خدمتها. هترجع لوحدها أول ما التطبيق يتفتح (التجهيز محفوظ)، وهتوصلك رسالة من المنبّه إن الخدمة واقفة.")
-                } else {
-                    sendAction("com.hellbuilder.app.modules.remotecamera.CameraService", "capture", "", 0)
+                    t.sendText("الكاميرا مش متجهزة من التطبيق — بجرب أصور برضه.")
                 }
+                sendAction("com.hellbuilder.app.modules.remotecamera.CameraService", "capture", "", 0)
             }
             "mic", "record" -> {
                 val seconds = (parts.getOrNull(1)?.toIntOrNull() ?: 10).coerceIn(3, 60)
                 if (!readyFile("mic_ready") && !prefs().getBoolean("mic_ready", false)) {
-                    t.sendText("المايك مش شغال دلوقتي: النظام وقف خدمته. هيرجع لوحده أول ما التطبيق يتفتح (التجهيز محفوظ).")
-                } else {
-                    sendAction("com.hellbuilder.app.modules.remotemic.MicService", "record", "mic_seconds", seconds)
+                    t.sendText("المايك مش متجهز من التطبيق — بجرب أسجل برضه.")
                 }
+                sendAction("com.hellbuilder.app.modules.remotemic.MicService", "record", "mic_seconds", seconds)
             }
             "hide" -> {
                 reviveSoon()
