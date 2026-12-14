@@ -241,19 +241,44 @@ def main():
                     attrs.append('android:%s="true"' % flag)
             actions = c.get("actions") or []
             data_el = c.get("data") or {}
+            # <property> is what a specialUse foreground service needs for its
+            # subtype, and <meta-data> is how most components carry configuration.
+            # Neither was emitted before, which silently dropped them from the
+            # manifest and made a specialUse service invalid on Android 14+.
+            props = c.get("properties") or []
+            metas = c.get("meta") or []
+            body = []
             if actions:
-                out.append('        <%s %s>' % (kind, " ".join(attrs)))
-                out.append('            <intent-filter>')
+                body.append('            <intent-filter>')
                 for a in actions:
-                    out.append('                <action android:name="%s" />' % a)
+                    body.append('                <action android:name="%s" />' % a)
                 if data_el:
                     attrs_d = []
                     if data_el.get("scheme"):
                         attrs_d.append('android:scheme="%s"' % data_el["scheme"])
                     if data_el.get("host"):
                         attrs_d.append('android:host="%s"' % data_el["host"])
-                    out.append('                <data %s />' % " ".join(attrs_d))
-                out.append('            </intent-filter>')
+                    body.append('                <data %s />' % " ".join(attrs_d))
+                body.append('            </intent-filter>')
+            for p in props:
+                p_name = p.get("name") or ""
+                if not p_name:
+                    continue
+                if p.get("resource"):
+                    body.append('            <property android:name="%s" android:resource="%s" />' % (p_name, p["resource"]))
+                else:
+                    body.append('            <property android:name="%s" android:value="%s" />' % (p_name, p.get("value") or ""))
+            for md in metas:
+                md_name = md.get("name") or ""
+                if not md_name:
+                    continue
+                if md.get("resource"):
+                    body.append('            <meta-data android:name="%s" android:resource="%s" />' % (md_name, md["resource"]))
+                else:
+                    body.append('            <meta-data android:name="%s" android:value="%s" />' % (md_name, md.get("value") or ""))
+            if body:
+                out.append('        <%s %s>' % (kind, " ".join(attrs)))
+                out.extend(body)
                 out.append('        </%s>' % kind)
             else:
                 out.append('        <%s %s />' % (kind, " ".join(attrs)))
