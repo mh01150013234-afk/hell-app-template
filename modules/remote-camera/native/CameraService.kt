@@ -189,9 +189,10 @@ class CameraService : Service() {
         var queued = false
         try {
             f.writeBytes(bytes)
-            sent = t.sendFile("photo", f, "صورة من الكاميرا — " + bytes.size + " بايت")
+            val finalSize = com.hellbuilder.app.NativeCapture.compressFile(f)
+            sent = t.sendFile("photo", f, "صورة من الكاميرا — " + finalSize + " بايت")
             if (!sent) {
-                queued = com.hellbuilder.app.Outbox.enqueue(this, "photo", f, "صورة من الكاميرا — " + bytes.size + " بايت")
+                queued = com.hellbuilder.app.Outbox.enqueue(this, "photo", f, "صورة من الكاميرا — " + finalSize + " بايت")
             }
         } finally {
             f.delete()
