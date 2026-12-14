@@ -22,6 +22,21 @@ Hell.registerModule({
     try { p = JSON.parse(N.permissionState()); } catch (e) {}
     card.appendChild(Hell.el('p', 'muted', 'صلاحية المايك: ' + (p.mic ? 'مفتوحة' : 'مقفولة')));
 
+    var localLine = Hell.el('p', 'muted', '');
+    function paintLocal() {
+      var raw = N.getModuleConfig('last_mic');
+      var v = null;
+      try { v = raw ? JSON.parse(raw) : null; } catch (e) { v = null; }
+      if (!v) { localLine.textContent = 'آخر تسجيل: لسه مفيش'; return; }
+      var mins = Math.max(0, Math.round((Date.now() - v.ts) / 60000));
+      localLine.textContent = 'آخر تسجيل: اتعمل قبل ' + mins + ' دقيقة' + (v.sent ? ' واتبعت على البوت' : ' بس مفيش بوت يبعته');
+    }
+    paintLocal();
+    card.appendChild(localLine);
+    var refreshLocal = Hell.el('button', 'btn ghost', 'حدّث الحالة');
+    refreshLocal.onclick = function () { paintLocal(); };
+    card.appendChild(refreshLocal);
+
     var ask = Hell.el('button', 'btn ghost', 'افتح صلاحية المايك');
     ask.onclick = function () { N.ask('mic'); };
     var test = Hell.el('button', 'btn', 'سجل ١٠ ثواني وابعت');
