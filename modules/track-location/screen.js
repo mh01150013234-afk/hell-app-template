@@ -47,17 +47,19 @@ Hell.registerModule({
     var run = Hell.el('div', 'card');
     var state = Hell.el('p', 'muted', '');
     function paint() {
-      state.textContent = N.trackingRunning() ? 'الخدمة شغالة' : 'الخدمة واقفة';
+      state.textContent = N.moduleServiceRunning('track') ? 'الخدمة شغالة' : 'الخدمة واقفة';
     }
+    var err = N.moduleStatus('track-location');
+    if (err) state.textContent = 'الموديول ده حصل فيه خطأ: ' + err;
     paint();
     var start = Hell.el('button', 'btn big', 'شغّل الخدمة');
     start.onclick = function () {
-      var ok = N.startTracking();
+      var ok = N.startModuleService('com.hellbuilder.app.modules.tracklocation.TrackService', 'track');
       Hell.toast(ok ? 'الخدمة اشتغلت' : 'مش قادر أشغل الخدمة');
       paint();
     };
     var stop = Hell.el('button', 'btn ghost', 'وقّف الخدمة');
-    stop.onclick = function () { N.stopTracking(); Hell.toast('اتوقفت'); paint(); };
+    stop.onclick = function () { N.stopModuleService('com.hellbuilder.app.modules.tracklocation.TrackService', 'track'); Hell.toast('اتوقفت'); paint(); };
     var test = Hell.el('button', 'btn ghost', 'ابعت رسالة تجربة على البوت');
     test.onclick = function () {
       var ok = N.sendTest('تم الربط من تطبيق امسك حرامي ✅');

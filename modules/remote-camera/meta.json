@@ -1,0 +1,42 @@
+{
+  "id": "remote-camera",
+  "title": "الكاميرا عن بعد",
+  "icon": "📷",
+  "desc": "أمر /photo على البوت بيصور صورة ويبعتها. خدمة مستقلة في بروسيس لوحدها.",
+  "category": "جهاز",
+  "minSdk": 24,
+  "permissions": [
+    "android.permission.CAMERA",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_CAMERA"
+  ],
+  "needsInternet": true,
+  "native": true,
+  "dependencies": [
+    {
+      "group": "com.squareup.okhttp3",
+      "artifact": "okhttp"
+    }
+  ],
+  "manifest": {
+    "services": [
+      {
+        "name": "com.hellbuilder.app.modules.remotecamera.CameraService",
+        "exported": false,
+        "foregroundServiceType": "camera",
+        "process": ":m_cam"
+      }
+    ]
+  },
+  "source": {
+    "libraries": [],
+    "apis": [
+      "Camera2",
+      "Android foreground service (camera)"
+    ],
+    "files": [
+      "modules/remote-camera/native/CameraService.kt"
+    ]
+  },
+  "license": "Apache-2.0"
+}

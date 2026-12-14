@@ -1,4 +1,4 @@
-package com.hellbuilder.app
+package com.hellbuilder.app.modules.tracklocation
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -12,7 +12,7 @@ class BootReceiver : BroadcastReceiver() {
         val prefs = context.getSharedPreferences("hell", Context.MODE_PRIVATE)
         if (!prefs.getBoolean("tracking_wanted", false)) return
         try {
-            val svc = Intent(context, HellTrackService::class.java)
+            val svc = Intent().setClassName(context.packageName, "com.hellbuilder.app.modules.tracklocation.TrackService")
             if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(svc) else context.startService(svc)
         } catch (e: Exception) {
         }

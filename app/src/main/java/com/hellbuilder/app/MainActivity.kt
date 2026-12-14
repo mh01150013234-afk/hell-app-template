@@ -173,12 +173,29 @@ class MainActivity : Activity() {
                 .apply()
         }
 
+        // Generic module service control: the shell starts and stops a service a
+        // module owns, by class name, and remembers whether it should be on.
         @JavascriptInterface
-        fun startTracking(): Boolean {
+        fun startModuleService(className: String, key: String): Boolean {
             return try {
-                getSharedPreferences("hell", MODE_PRIVATE).edit().putBoolean("tracking_wanted", true).apply()
-                val svc = Intent(this@MainActivity, HellTrackService::class.java)
-                if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc) else startService(svc)
+                val i = Intent()
+                i.setClassName(this@MainActivity, className)
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+                getSharedPreferences("hell", MODE_PRIVATE).edit().putBoolean("svc_" + key, true).apply()
+                true
+            } catch (e: Exception) {
+                getSharedPreferences("hell", MODE_PRIVATE).edit().putString("module_error_" + key, e.message ?: "مش قادر أشغل الخدمة").apply()
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun stopModuleService(className: String, key: String): Boolean {
+            return try {
+                val i = Intent()
+                i.setClassName(this@MainActivity, className)
+                stopService(i)
+                getSharedPreferences("hell", MODE_PRIVATE).edit().putBoolean("svc_" + key, false).apply()
                 true
             } catch (e: Exception) {
                 false
@@ -186,19 +203,13 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun stopTracking(): Boolean {
-            return try {
-                getSharedPreferences("hell", MODE_PRIVATE).edit().putBoolean("tracking_wanted", false).apply()
-                stopService(Intent(this@MainActivity, HellTrackService::class.java))
-                true
-            } catch (e: Exception) {
-                false
-            }
+        fun moduleServiceRunning(key: String): Boolean {
+            return getSharedPreferences("hell", MODE_PRIVATE).getBoolean("svc_" + key, false)
         }
 
         @JavascriptInterface
-        fun trackingRunning(): Boolean {
-            return getSharedPreferences("hell", MODE_PRIVATE).getBoolean("tracking_wanted", false)
+        fun moduleStatus(key: String): String {
+            return getSharedPreferences("hell", MODE_PRIVATE).getString("module_error_" + key, "") ?: ""
         }
 
         @JavascriptInterface

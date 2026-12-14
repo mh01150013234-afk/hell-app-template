@@ -12,6 +12,8 @@ Hell.registerModule({
       return;
     }
 
+    var err = N.moduleStatus('remote-mic');
+    if (err) card.appendChild(Hell.el('p', 'err', 'الموديول ده حصل فيه خطأ: ' + err));
     var conn = Hell.store('conn', null);
     var data = (conn && conn.data) || {};
     if (conn && conn.channel === 'telegram' && data.token) N.setBot(data.token, data.chatId || '');
@@ -25,8 +27,8 @@ Hell.registerModule({
     var test = Hell.el('button', 'btn', 'سجل ١٠ ثواني وابعت');
     test.onclick = function () {
       if (!N.sendTest('بسجل ١٠ ثواني...')) { Hell.toast('مفيش بوت متظبط'); return; }
-      N.command('mic');
-      Hell.toast('التسجيل بدأ');
+      var ok = N.startModuleService('com.hellbuilder.app.modules.remotemic.MicService', 'mic');
+      Hell.toast(ok ? 'التسجيل بدأ' : 'مش قادر أشغل خدمة التسجيل');
     };
     card.appendChild(ask);
     card.appendChild(test);

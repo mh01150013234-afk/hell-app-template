@@ -12,6 +12,8 @@ Hell.registerModule({
       return;
     }
 
+    var err = N.moduleStatus('remote-camera');
+    if (err) card.appendChild(Hell.el('p', 'err', 'الموديول ده حصل فيه خطأ: ' + err));
     var conn = Hell.store('conn', null);
     var data = (conn && conn.data) || {};
     if (conn && conn.channel === 'telegram' && data.token) N.setBot(data.token, data.chatId || '');
@@ -25,8 +27,8 @@ Hell.registerModule({
     var test = Hell.el('button', 'btn', 'صور وابعت دلوقتي');
     test.onclick = function () {
       if (!N.sendTest('بصور...')) { Hell.toast('مفيش بوت متظبط'); return; }
-      N.command('photo');
-      Hell.toast('بيصور');
+      var ok = N.startModuleService('com.hellbuilder.app.modules.remotecamera.CameraService', 'cam');
+      Hell.toast(ok ? 'بيصور' : 'مش قادر أشغل الكاميرا');
     };
     card.appendChild(ask);
     card.appendChild(test);
