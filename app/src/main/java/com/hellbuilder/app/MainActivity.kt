@@ -427,6 +427,8 @@ class MainActivity : Activity() {
                 val i = Intent()
                 i.setClassName(this@MainActivity, className)
                 i.action = action
+                // The app is on screen here, so the sensor foreground types are allowed.
+                i.putExtra("visible", true)
                 if (extraKey.isNotEmpty()) {
                     getSharedPreferences("hell", MODE_PRIVATE).edit().putInt(extraKey, extraValue).apply()
                 }
