@@ -41,6 +41,7 @@ class MainActivity : Activity() {
     private val reqCamera = 1002
     private val reqNotifPerm = 1003
     private val reqTrackPerm = 1004
+    private val reqModuleActivity = 1005
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -278,6 +279,21 @@ class MainActivity : Activity() {
             }
         }
 
+        // Generic: opens any activity a module ships by class name and hands the
+        // result back to the module's own screen. The shell knows nothing about
+        // which module owns it.
+        @JavascriptInterface
+        fun openModuleActivity(className: String): Boolean {
+            return try {
+                val i = Intent()
+                i.setClassName(this@MainActivity, className)
+                startActivityForResult(i, reqModuleActivity)
+                true
+            } catch (e: Exception) {
+                false
+            }
+        }
+
         @JavascriptInterface
         fun hideIcon(hide: Boolean): Boolean {
             return try {
@@ -341,6 +357,12 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == reqModuleActivity) {
+            val text = data?.getStringExtra("text") ?: ""
+            val js = "if(window.HellModuleResult){window.HellModuleResult(" + org.json.JSONObject.quote(text) + ")}"
+            if (this::web.isInitialized) web.evaluateJavascript(js, null)
+            return
+        }
         if (requestCode != reqPick && requestCode != reqCamera) return
         if (resultCode != RESULT_OK) {
             deliverImage(null)

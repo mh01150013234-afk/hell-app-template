@@ -30,6 +30,7 @@ __PERMISSIONS__
         </activity-alias>
 
 __SERVICES__
+__ACTIVITIES__
 __RECEIVERS__
 
         <provider
