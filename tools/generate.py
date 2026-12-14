@@ -298,6 +298,51 @@ def main():
     with open(os.path.join(MAIN, "AndroidManifest.xml"), "w", encoding="utf-8") as fh:
         fh.write(manifest)
 
+    # ---- module contract guard -------------------------------------------------
+    # Three separate times a module shipped without the component it needs and the
+    # build looked fine: the manifest came from the catalog entry while the module
+    # declared its components in meta.json, and a <property> was never emitted at
+    # all. A build that silently loses a service is worse than a build that fails,
+    # so this checks the contract and stops.
+    contract = []
+    for mid in keep:
+        meta_path2 = os.path.join(ROOT, "modules", mid, "meta.json")
+        if not os.path.exists(meta_path2):
+            continue
+        try:
+            with open(meta_path2, encoding="utf-8") as fh:
+                mm = json.load(fh)
+        except Exception as exc:  # noqa: BLE001
+            contract.append(mid + ": meta.json is not valid JSON (" + str(exc) + ")")
+            continue
+        man = mm.get("manifest") or {}
+        declared = []
+        for kind in ("services", "receivers", "activities"):
+            for c in man.get(kind) or []:
+                declared.append((kind, c))
+        for kind, c in declared:
+            name = c.get("name") or ""
+            if not name:
+                contract.append(mid + ": a " + kind + " has no name")
+                continue
+            if name not in manifest:
+                contract.append(mid + ": " + kind + " " + name + " is declared but missing from the generated manifest")
+        native_dir = os.path.join(ROOT, "modules", mid, "native")
+        if mm.get("native"):
+            if not os.path.isdir(native_dir):
+                contract.append(mid + ": marked native but has no native/ directory")
+            else:
+                files = os.listdir(native_dir)
+                for kind, c in declared:
+                    cls = (c.get("name") or "").split(".")[-1]
+                    if cls and (cls + ".kt") not in files and (cls + ".java") not in files:
+                        contract.append(mid + ": " + cls + " has no source file in modules/" + mid + "/native")
+                if not any(f.endswith(".kt") for f in files):
+                    contract.append(mid + ": marked native but ships no Kotlin file")
+    if contract:
+        die("module contract broken, refusing to build: " + " | ".join(contract))
+    print("module contract ok: %d modules checked" % len(keep))
+
     with open(os.path.join(ROOT, "tools", "templates", "strings.xml.tpl"), encoding="utf-8") as fh:
         strings_tpl = fh.read()
     os.makedirs(os.path.join(RES, "values"), exist_ok=True)
