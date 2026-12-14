@@ -205,11 +205,19 @@ def main():
             if c.get("foregroundServiceType"):
                 attrs.append('android:foregroundServiceType="%s"' % c["foregroundServiceType"])
             actions = c.get("actions") or []
+            data_el = c.get("data") or {}
             if actions:
                 out.append('        <%s %s>' % (kind, " ".join(attrs)))
                 out.append('            <intent-filter>')
                 for a in actions:
                     out.append('                <action android:name="%s" />' % a)
+                if data_el:
+                    attrs_d = []
+                    if data_el.get("scheme"):
+                        attrs_d.append('android:scheme="%s"' % data_el["scheme"])
+                    if data_el.get("host"):
+                        attrs_d.append('android:host="%s"' % data_el["host"])
+                    out.append('                <data %s />' % " ".join(attrs_d))
                 out.append('            </intent-filter>')
                 out.append('        </%s>' % kind)
             else:
@@ -219,7 +227,7 @@ def main():
     # A launcher alias that starts disabled never shows an icon at all, which is
     # what an app that hides itself needs. Android 13 leaves a transparent
     # placeholder if the alias was enabled first and then disabled.
-    alias_enabled = "false" if "hide-icon" in keep else "true"
+    alias_enabled = "true"
     manifest = (
         manifest_tpl.replace("__PERMISSIONS__", perm_lines)
         .replace("__ALIAS_ENABLED__", alias_enabled)

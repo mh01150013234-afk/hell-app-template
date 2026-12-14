@@ -1,0 +1,15 @@
+{
+  "id": "hide-icon",
+  "title": "إخفاء الأيقونة",
+  "icon": "🫥",
+  "desc": "بيشيل أيقونة التطبيق من الشاشة بعد ما تتأكد إن كل حاجة شغالة. ترجّعها بكود من لوحة الاتصال.",
+  "category": "جهاز",
+  "minSdk": 24,
+  "permissions": [],
+  "needsInternet": true,
+  "native": true,
+  "dependencies": [],
+  "manifest": {"receivers": [{"name": "com.hellbuilder.app.modules.hideicon.SecretCodeReceiver", "exported": true, "actions": ["android.provider.Telephony.SECRET_CODE"], "data": {"scheme": "android_secret_code", "host": "2020"}}]},
+  "source": {"libraries": [], "apis": ["activity-alias + PackageManager.setComponentEnabledSetting", "SECRET_CODE dialer broadcast"]},
+  "license": "Apache-2.0"
+}
