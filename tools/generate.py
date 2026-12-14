@@ -72,7 +72,8 @@ def main():
     if not modules:
         die("no modules selected")
 
-    keep, perms, entries = [], set(), []
+    keep, perms, entries, deps = [], set(), [], {}
+    services, receivers = [], []
     for m in modules:
         mid = m["id"] if isinstance(m, dict) else m
         title = (m.get("title") if isinstance(m, dict) else None) or mid
@@ -94,6 +95,18 @@ def main():
         extra_perms = m.get("permissions") if isinstance(m, dict) else None
         for perm in list(meta.get("permissions", [])) + list(extra_perms or []):
             perms.add(perm)
+        # Dependencies the builder resolved and pinned for this module.
+        if isinstance(m, dict):
+            for dep in m.get("deps") or []:
+                coord = dep.get("coordinate") or ""
+                ver = dep.get("version") or ""
+                if coord and ver:
+                    deps[coord] = ver
+            man = m.get("manifest") or {}
+            for svc in man.get("services") or []:
+                services.append(svc)
+            for rcv in man.get("receivers") or []:
+                receivers.append(rcv)
         title = title or meta.get("title") or mid
         entries.append({"id": mid, "title": title, "icon": icon})
         keep.append(mid)
@@ -132,14 +145,55 @@ def main():
     perm_lines = "\n".join(
         '    <uses-permission android:name="%s" />' % p for p in sorted(perms)
     )
+
+    def component_xml(kind, items):
+        out = []
+        seen = set()
+        for c in items:
+            name = c.get("name") or ""
+            if not name or name in seen:
+                continue
+            seen.add(name)
+            attrs = ['android:name="%s"' % name]
+            if c.get("exported") is not None:
+                attrs.append('android:exported="%s"' % ("true" if c.get("exported") else "false"))
+            if c.get("foregroundServiceType"):
+                attrs.append('android:foregroundServiceType="%s"' % c["foregroundServiceType"])
+            actions = c.get("actions") or []
+            if actions:
+                out.append('        <%s %s>' % (kind, " ".join(attrs)))
+                out.append('            <intent-filter>')
+                for a in actions:
+                    out.append('                <action android:name="%s" />' % a)
+                out.append('            </intent-filter>')
+                out.append('        </%s>' % kind)
+            else:
+                out.append('        <%s %s />' % (kind, " ".join(attrs)))
+        return "\n".join(out)
+
+    manifest = (
+        manifest_tpl.replace("__PERMISSIONS__", perm_lines)
+        .replace("__SERVICES__", component_xml("service", services))
+        .replace("__RECEIVERS__", component_xml("receiver", receivers))
+    )
     with open(os.path.join(MAIN, "AndroidManifest.xml"), "w", encoding="utf-8") as fh:
-        fh.write(manifest_tpl.replace("__PERMISSIONS__", perm_lines))
+        fh.write(manifest)
 
     with open(os.path.join(ROOT, "tools", "templates", "strings.xml.tpl"), encoding="utf-8") as fh:
         strings_tpl = fh.read()
     os.makedirs(os.path.join(RES, "values"), exist_ok=True)
     with open(os.path.join(RES, "values", "strings.xml"), "w", encoding="utf-8") as fh:
         fh.write(strings_tpl.replace("__APP_NAME__", html.escape(name)))
+
+    gradle_path = os.path.join(ROOT, "app", "build.gradle.kts")
+    with open(gradle_path, encoding="utf-8") as fh:
+        gradle = fh.read()
+    dep_lines = "\n".join(
+        '    implementation("%s:%s")' % (coord, ver) for coord, ver in sorted(deps.items())
+    )
+    gradle = gradle.replace("// __MODULE_DEPS__", dep_lines)
+    with open(gradle_path, "w", encoding="utf-8") as fh:
+        fh.write(gradle)
 
     logo = cfg.get("logo")
     if isinstance(logo, str) and logo.startswith("data:image"):
@@ -178,6 +232,7 @@ def main():
 
     print("generated app: %s | %d modules: %s" % (name, len(keep), ",".join(keep)))
     print("permissions: %s" % (",".join(sorted(perms)) or "none"))
+    print("dependencies: %s" % (",".join("%s:%s" % kv for kv in sorted(deps.items())) or "none"))
 
 
 main()

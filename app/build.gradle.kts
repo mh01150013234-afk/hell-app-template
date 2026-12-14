@@ -35,4 +35,7 @@ android {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
+    // Shell HTTP client for the Telegram connection step. Modules that use it declare it too.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // __MODULE_DEPS__
 }
