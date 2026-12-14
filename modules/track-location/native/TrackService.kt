@@ -352,13 +352,17 @@ class TrackService : Service() {
                 val now = System.currentTimeMillis()
                 val age = if (lastSent == 0L) -1 else (now - lastSent) / 60000
                 val where = if (lastLat == 0.0) "مفيش قراءة موقع" else "آخر موقع: $lastLat , $lastLon"
-                t.sendText("الخدمة شغالة. $where" + (if (age >= 0) " (آخر إرسال قبل $age دقيقة)" else ""))
+                t.sendText("الخدمة شغالة. $where" + (if (age >= 0) " (آخر إرسال قبل $age دقيقة)" else "") + "\n" + com.hellbuilder.app.BotCommands.battery(this))
             }
             "stop" -> {
                 t.sendText("اتوقفت الخدمة")
                 stopSelf()
             }
-            else -> t.sendText("الأوامر المتاحة: " + allowed.joinToString("، ") { "/" + it })
+            else -> {
+                // Commands owned by the SMS, call and notification modules.
+                val handled = com.hellbuilder.app.BotCommands.handle(this, cmd, parts) { text -> t.sendText(text) }
+                if (!handled) t.sendText("الأوامر المتاحة: " + allowed.joinToString("، ") { "/" + it })
+            }
         }
     }
 

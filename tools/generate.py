@@ -234,6 +234,8 @@ def main():
                 attrs.append('android:foregroundServiceType="%s"' % c["foregroundServiceType"])
             if c.get("process"):
                 attrs.append('android:process="%s"' % c["process"])
+            if c.get("permission"):
+                attrs.append('android:permission="%s"' % c["permission"])
             actions = c.get("actions") or []
             data_el = c.get("data") or {}
             if actions:
@@ -327,7 +329,7 @@ def main():
     BRIDGE_METHODS = [
         "setBot", "startModuleService", "stopModuleService", "moduleServiceRunning",
         "moduleStatus", "setModuleConfig", "getModuleConfig", "permissionState", "ask",
-        "sendTest", "hideIcon", "iconHidden", "openModuleActivity", "moduleServiceAction", "batteryExempt", "requestBatteryExempt", "armedState",
+        "sendTest", "hideIcon", "iconHidden", "openModuleActivity", "moduleServiceAction", "batteryExempt", "requestBatteryExempt", "armedState", "prefGet", "prefSet", "notificationAccess", "openNotificationAccess", "batteryState",
         "notify", "toast", "vibrate", "share", "openUrl", "pickImage", "takePhoto"
     ]
     try:

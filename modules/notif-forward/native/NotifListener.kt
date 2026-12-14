@@ -1,0 +1,56 @@
+package com.hellbuilder.app.modules.notifforward
+
+import android.app.Notification
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import com.hellbuilder.app.Telegram
+
+// Forwards other apps' notifications to the bot.
+//
+// This needs the "device and app notifications" toggle in system settings, not
+// a permission dialog, and on Android 13+ a sideloaded app also needs "Allow
+// restricted settings" before that toggle will stay on. Written for Hell
+// Builder; pppscn/SmsForwarder (BSD-2-Clause, copyright (c) 2021 pppscn) was the
+// reference for the notification listener approach.
+class NotifListener : NotificationListenerService() {
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        val n = sbn ?: return
+        val prefs = getSharedPreferences("hell", MODE_PRIVATE)
+        if (!prefs.getBoolean("notif_on", true)) return
+        if (n.packageName == packageName) return
+        if (n.isOngoing) return
+        val notification: Notification = n.notification
+        if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+
+        val extras = notification.extras
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
+        val text = (extras.getCharSequence(Notification.EXTRA_TEXT)
+            ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT))?.toString() ?: ""
+        if (title.isEmpty() && text.isEmpty()) return
+
+        // The same notification repeats on every update; do not spam the bot.
+        val key = n.packageName + "|" + title + "|" + text
+        val now = System.currentTimeMillis()
+        if (prefs.getString("notif_last_key", "") == key && now - prefs.getLong("notif_last_ts", 0L) < 60000L) return
+        prefs.edit().putString("notif_last_key", key).putLong("notif_last_ts", now).apply()
+
+        val token = prefs.getString("bot_token", "") ?: ""
+        val chat = prefs.getString("bot_chat", "") ?: ""
+        if (token.isEmpty() || chat.isEmpty()) return
+
+        val app = try {
+            val pm = packageManager
+            pm.getApplicationLabel(pm.getApplicationInfo(n.packageName, 0)).toString()
+        } catch (e: Exception) {
+            n.packageName
+        }
+        val body = "🔔 " + app + "\n" + (if (title.isNotEmpty()) title + "\n" else "") + text
+        Thread {
+            try {
+                Telegram(token, chat).sendText(body)
+            } catch (e: Exception) {
+            }
+        }.start()
+    }
+}

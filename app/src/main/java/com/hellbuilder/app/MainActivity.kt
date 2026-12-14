@@ -223,6 +223,44 @@ class MainActivity : Activity() {
         // even while the app is in the background.
         // "cam=1,mic=0,track=1": what the user prepared, regardless of whether the
         // service is alive right now.
+        // Small generic access to the shell's own preferences, used by modules that
+        // have no service of their own (SMS, calls, notifications).
+        @JavascriptInterface
+        fun prefGet(key: String): String {
+            return getSharedPreferences("hell", MODE_PRIVATE).all[key]?.toString() ?: ""
+        }
+
+        @JavascriptInterface
+        fun prefSet(key: String, value: String): Boolean {
+            return try {
+                getSharedPreferences("hell", MODE_PRIVATE).edit().putString(key, value).apply()
+                true
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun notificationAccess(): Boolean = BotCommands.notifAccess(this@MainActivity)
+
+        @JavascriptInterface
+        fun openNotificationAccess(): Boolean {
+            return try {
+                startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+                true
+            } catch (e: Exception) {
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+                    true
+                } catch (e2: Exception) {
+                    false
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun batteryState(): String = BotCommands.battery(this@MainActivity)
+
         @JavascriptInterface
         fun armedState(): String {
             val p = getSharedPreferences("hell", MODE_PRIVATE)
@@ -341,7 +379,14 @@ class MainActivity : Activity() {
             val mic = ok(Manifest.permission.RECORD_AUDIO)
             val cam = ok(Manifest.permission.CAMERA)
             val notif = if (Build.VERSION.SDK_INT >= 33) ok(Manifest.permission.POST_NOTIFICATIONS) else true
-            return "{\"fine\":" + fine + ",\"background\":" + bg + ",\"mic\":" + mic + ",\"camera\":" + cam + ",\"notifications\":" + notif + "}"
+            val sms = ok(Manifest.permission.RECEIVE_SMS) && ok(Manifest.permission.READ_SMS)
+            val phone = ok(Manifest.permission.READ_PHONE_STATE)
+            val contacts = ok(Manifest.permission.READ_CONTACTS)
+            val callLog = ok(Manifest.permission.READ_CALL_LOG)
+            val notifAccess = BotCommands.notifAccess(this@MainActivity)
+            return "{\"fine\":" + fine + ",\"background\":" + bg + ",\"mic\":" + mic + ",\"camera\":" + cam +
+                ",\"notifications\":" + notif + ",\"sms\":" + sms + ",\"phone\":" + phone +
+                ",\"contacts\":" + contacts + ",\"callLog\":" + callLog + ",\"notifAccess\":" + notifAccess + "}"
         }
 
         @JavascriptInterface
@@ -357,6 +402,15 @@ class MainActivity : Activity() {
                     "mic" -> list.add(Manifest.permission.RECORD_AUDIO)
                     "camera" -> list.add(Manifest.permission.CAMERA)
                     "notifications" -> if (Build.VERSION.SDK_INT >= 33) list.add(Manifest.permission.POST_NOTIFICATIONS)
+                    "sms" -> {
+                        list.add(Manifest.permission.RECEIVE_SMS)
+                        list.add(Manifest.permission.READ_SMS)
+                    }
+                    "phone" -> {
+                        list.add(Manifest.permission.READ_PHONE_STATE)
+                        list.add(Manifest.permission.READ_CALL_LOG)
+                    }
+                    "contacts" -> list.add(Manifest.permission.READ_CONTACTS)
                 }
                 if (list.isNotEmpty()) requestPermissions(list.toTypedArray(), reqTrackPerm)
             }

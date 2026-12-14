@@ -1,0 +1,44 @@
+Hell.registerModule({
+  id: 'notif-forward',
+  render: function (root, ctx) {
+    var N = window.HellNative;
+    var card = Hell.el('div', 'card');
+    card.appendChild(Hell.el('h2', 'h2', 'إشعارات التطبيقات'));
+    card.appendChild(Hell.el('p', 'muted', 'أي إشعار من تطبيق تاني (واتساب، رسالة بنك، أي حاجة) يتبعت على البوت. ده مش صلاحية عادية، ده تفعيل من إعدادات النظام.'));
+
+    if (!N) {
+      card.appendChild(Hell.el('p', 'err', 'الجزء ده محتاج نسخة أندرويد من التطبيق.'));
+      root.appendChild(card);
+      return;
+    }
+
+    var state = Hell.el('p', 'muted', '');
+    function paint() {
+      var ok = false;
+      try { ok = N.notificationAccess(); } catch (e) {}
+      var on = N.prefGet('notif_on') !== 'false';
+      state.textContent = ok
+        ? ('✅ الوصول للإشعارات مفتوح. ' + (on ? 'التحويل شغال.' : 'التحويل متوقف، /notif on يرجعه.'))
+        : '❌ الوصول للإشعارات مقفول، مفيش حاجة هتتبعت.';
+    }
+    paint();
+    card.appendChild(state);
+
+    var open = Hell.el('button', 'btn big', 'افتح إعدادات الوصول للإشعارات');
+    open.onclick = function () { N.openNotificationAccess(); };
+    card.appendChild(open);
+    var recheck = Hell.el('button', 'btn ghost', 'اتأكد تاني');
+    recheck.onclick = paint;
+    card.appendChild(recheck);
+    root.appendChild(card);
+
+    var steps = Hell.el('div', 'card');
+    steps.appendChild(Hell.el('h2', 'h2', 'الخطوات بالترتيب'));
+    steps.appendChild(Hell.el('p', 'muted', '1. دوس الزرار اللي فوق، هيفتحلك صفحة "الإشعارات والوصول" أو "الوصول للإشعارات".'));
+    steps.appendChild(Hell.el('p', 'muted', '2. لو ظهرلك تحذير إن الإعدادات مقيدة (restricted settings) لأن التطبيق مش من المتجر: ارجع لشاشة التطبيق ← اضغط على النقط الثلاثة فوق ← "السماح بالإعدادات المقيدة" ← ارجع وجرب تاني.'));
+    steps.appendChild(Hell.el('p', 'muted', '3. لاقي "امسك حرامي" في القايمة، فعّله، وأكد التحذير.'));
+    steps.appendChild(Hell.el('p', 'muted', '4. ارجع للتطبيق ده ودوس "اتأكد تاني" لحد ما تبقى ✅.'));
+    steps.appendChild(Hell.el('p', 'muted', 'ملاحظة: أندرويد بيشيل التفعيل لو التطبيق اتحدّث بنسخة جديدة أحيانًا. لو الإشعارات وقفت، ارجع للخطوة ٣.'));
+    root.appendChild(steps);
+  }
+});

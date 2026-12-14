@@ -25,6 +25,9 @@ Hell.registerModule({
 
     function run() {
       list.innerHTML = '';
+      try {
+        list.appendChild(Hell.el('p', 'muted', '🔋 ' + N.batteryState()));
+      } catch (e) {}
       var conn = Hell.store('conn', null);
       var d = (conn && conn.data) || {};
       var p = {};
