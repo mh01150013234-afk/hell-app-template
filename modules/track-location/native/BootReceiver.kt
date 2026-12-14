@@ -23,11 +23,21 @@ class BootReceiver : BroadcastReceiver() {
             action != "android.intent.action.LOCKED_BOOT_COMPLETED"
         ) return
         val prefs = context.getSharedPreferences("hell", Context.MODE_PRIVATE)
+        // Only the tracking service is restarted here. Starting a camera or
+        // microphone foreground service from BOOT_COMPLETED throws on Android 14,
+        // so those two are re-armed by opening the app, and a notification asks
+        // for exactly that instead of failing silently.
         val items = listOf(
-            Triple("track_armed", "com.hellbuilder.app.modules.tracklocation.TrackService", "track"),
-            Triple("cam_armed", "com.hellbuilder.app.modules.remotecamera.CameraService", "cam"),
-            Triple("mic_armed", "com.hellbuilder.app.modules.remotemic.MicService", "mic")
+            Triple("track_armed", "com.hellbuilder.app.modules.tracklocation.TrackService", "track")
         )
+        if (prefs.getBoolean("cam_armed", false) || prefs.getBoolean("mic_armed", false)) {
+            try {
+                com.hellbuilder.app.Notif.ensure(context)
+                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+                nm.notify(4210, com.hellbuilder.app.Notif.build(context))
+            } catch (e: Exception) {
+            }
+        }
         for ((flag, cls, key) in items) {
             if (!prefs.getBoolean(flag, false)) continue
             try {
