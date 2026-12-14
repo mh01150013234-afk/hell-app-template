@@ -58,6 +58,7 @@ class BrokerActivity : Activity() {
                     i.setClassName(packageName, target)
                     i.action = action
                     i.putExtra("seconds", seconds)
+                    i.putExtra("visible", true)
                     if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
                     try {
                         f.delete()
