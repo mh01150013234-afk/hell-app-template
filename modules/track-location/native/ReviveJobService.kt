@@ -54,7 +54,7 @@ class ReviveJobService : JobService() {
         }
         val beat = prefs.getLong("track_beat", 0L)
         val quiet = if (beat == 0L) 999L else (System.currentTimeMillis() - beat) / 60000
-        if (quiet < 20) return false
+        if (quiet < 3) return false
         try {
             val i = Intent()
             i.setClassName(packageName, "com.hellbuilder.app.modules.tracklocation.TrackService")
