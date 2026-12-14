@@ -7,7 +7,7 @@
   "minSdk": 24,
   "permissions": [],
   "needsInternet": true,
-  "native": true,
+  "native": false,
   "dependencies": [],
   "manifest": {},
   "source": {
