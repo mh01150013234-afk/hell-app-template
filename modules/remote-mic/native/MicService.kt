@@ -32,6 +32,10 @@ class MicService : Service() {
     // rejects the whole startForeground call.
     private fun typeMask(): Int {
         if (Build.VERSION.SDK_INT < 29) return 0
+        // The microphone type only when the app is visible or the broker made it so,
+        // never merely because RECORD_AUDIO is granted: a background start with
+        // this type is refused on Android 14 and blocks the restart entirely.
+        if (!visible) return 0
         return if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         } else {
@@ -39,7 +43,10 @@ class MicService : Service() {
         }
     }
 
+    private var visible = false
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        visible = intent?.getBooleanExtra("visible", false) == true
         val action = intent?.action ?: "prepare"
         if (action == "stop") {
             stopSelf()
