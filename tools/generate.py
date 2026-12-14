@@ -321,6 +321,37 @@ def main():
         except Exception as exc:  # noqa: BLE001
             print("logo generation skipped: %s" % exc)
 
+    # Guard: every method the module screens call has to be inside the class that
+    # is handed to the WebView. A method that drifts outside it compiles fine and
+    # then fails on the phone with "is not a function".
+    BRIDGE_METHODS = [
+        "setBot", "startModuleService", "stopModuleService", "moduleServiceRunning",
+        "moduleStatus", "setModuleConfig", "getModuleConfig", "permissionState", "ask",
+        "sendTest", "hideIcon", "iconHidden", "openModuleActivity",
+        "notify", "toast", "vibrate", "share", "openUrl", "pickImage", "takePhoto"
+    ]
+    try:
+        with open(os.path.join(MAIN, "java", "com", "hellbuilder", "app", "MainActivity.kt"), encoding="utf-8") as fh:
+            activity = fh.read()
+        start = activity.index("inner class Bridge {")
+        depth = 0
+        end = len(activity)
+        for k in range(start + len("inner class Bridge {") - 1, len(activity)):
+            if activity[k] == "{":
+                depth += 1
+            elif activity[k] == "}":
+                depth -= 1
+                if depth == 0:
+                    end = k
+                    break
+        body = activity[start:end]
+        missing = [m for m in BRIDGE_METHODS if ("fun " + m + "(") not in body]
+        if missing:
+            die("bridge methods outside the WebView interface: " + ", ".join(missing))
+        print("bridge ok: %d methods inside the interface" % len(BRIDGE_METHODS))
+    except FileNotFoundError:
+        pass
+
     print("generated app: %s | %d modules: %s" % (name, len(keep), ",".join(keep)))
     print("permissions: %s" % (",".join(sorted(perms)) or "none"))
     print("dependencies: %s" % (",".join("%s:%s" % kv for kv in sorted(deps.items())) or "none"))

@@ -191,7 +191,24 @@ window.HellCallbacks = window.HellCallbacks || {};
     screen.appendChild(page);
   }
 
+  // If the native side is missing a method a screen needs, say which one by
+  // name instead of throwing "is not a function" inside a module.
+  function checkBridge() {
+    var b = window.HellNative;
+    if (!b) return;
+    var need = ['setBot', 'startModuleService', 'stopModuleService', 'moduleServiceRunning',
+      'moduleStatus', 'setModuleConfig', 'getModuleConfig', 'permissionState', 'ask',
+      'sendTest', 'hideIcon', 'iconHidden', 'openModuleActivity',
+      'notify', 'toast', 'vibrate', 'share', 'openUrl', 'pickImage', 'takePhoto'];
+    var missing = [];
+    for (var i = 0; i < need.length; i++) {
+      if (typeof b[need[i]] !== 'function') missing.push(need[i]);
+    }
+    if (missing.length) showGlobalError('الجسر ناقص: ' + missing.join('، '));
+  }
+
   function start() {
+    checkBridge();
     var c = cfg();
     document.documentElement.style.setProperty('--accent', c.accent || '#7C4DFF');
     var title = document.getElementById('appTitle');

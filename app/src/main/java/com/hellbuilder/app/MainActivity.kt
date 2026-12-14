@@ -162,8 +162,6 @@ class MainActivity : Activity() {
                 }
             }
         }
-    }
-
 
         @JavascriptInterface
         fun setBot(token: String, chatId: String) {
@@ -338,6 +336,7 @@ class MainActivity : Activity() {
                 false
             }
         }
+    }
 
     private fun torchId(): String? {
         return try {
