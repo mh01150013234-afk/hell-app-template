@@ -1,74 +1,89 @@
 Hell.registerModule({
   id: 'setup',
   render: function (root, ctx) {
-    var prov = (ctx.config.settings || {}).provisioning || {};
+    var N = window.HellNative;
     var conn = Hell.store('conn', null);
+    var data = (conn && conn.data) || {};
+
     var card = Hell.el('div', 'card');
-    card.appendChild(Hell.el('h2', 'h2', 'ربط التطبيق'));
+    card.appendChild(Hell.el('h2', 'h2', 'بوت تليجرام'));
+    card.appendChild(Hell.el('p', 'muted', 'التطبيق بيبعت اللوكيشن والصور والصوت على بوت تليجرام بتاعك. محتاج توكن البوت بس، وبيتحقق منه هنا على التليفون.'));
+    card.appendChild(Hell.el('p', 'muted', 'مفيش بوت؟ افتح تليجرام، كلّم @BotFather، ابعت /newbot، واختار اسم ويوزر، وهياديك توكن زي 123456:AA... وبعد كده ابعت للبوت بتاعك رسالة /start.'));
 
-    if (conn) {
-      card.appendChild(Hell.el('p', 'muted', 'متصل عبر: ' + (conn.channel === 'telegram' ? 'بوت تليجرام' : conn.channel === 'vps' ? 'سيرفر VPS' : conn.channel)));
-      var detail = conn.data || {};
-      if (conn.channel === 'telegram') {
-        card.appendChild(Hell.el('p', 'muted', 'البوت: ' + (detail.botUsername || '—') + ' | الشات: ' + (detail.chatId || '—')));
-      }
-      if (conn.channel === 'vps') {
-        card.appendChild(Hell.el('p', 'muted', 'السيرفر: ' + (detail.host || '—') + ' | المستخدم: ' + (detail.user || '—')));
-      }
-      var out = Hell.el('button', 'btn ghost', 'فك الربط من الجهاز');
-      out.onclick = function () {
-        Hell.save('conn', null);
-        Hell.toast('اتفك');
-        Hell.refresh();
-      };
-      card.appendChild(out);
-      root.appendChild(card);
-      return;
+    var token = Hell.el('input');
+    token.type = 'password';
+    token.placeholder = 'توكن البوت من BotFather';
+    token.value = data.token || '';
+    card.appendChild(token);
+
+    var btn = Hell.el('button', 'btn big', 'تحقق');
+    var msg = Hell.el('p', 'muted', data.token && data.chatId ? 'متصل بالبوت: ' + (data.botUsername || '') : '');
+    var chatLine = Hell.el('p', 'muted', data.chatId ? 'الشات: ' + data.chatId : '');
+
+    function save(tokenValue, chatId, username) {
+      Hell.save('conn', { channel: 'telegram', data: { token: tokenValue, chatId: chatId, botUsername: username } });
+      if (N && N.setBot) N.setBot(tokenValue, chatId);
     }
 
-    if (!prov.url) {
-      card.appendChild(Hell.el('p', 'muted', 'التطبيق ده مش متظبط على اتصال. لو محتاج شات أو سيرفر، اربطه من الهيل بيلدر.'));
-      root.appendChild(card);
-      return;
-    }
-
-    card.appendChild(Hell.el('p', 'muted', 'كود الربط ده بيربط التطبيق ببوت تليجرام بتاعك (مش بالهيل بيلدر). اكتبه مرة واحدة، وبعد كده التطبيق بيحفظ بيانات البوت على التليفون.'));
-    var code = Hell.el('input');
-    code.placeholder = 'كود الربط';
-    var btn = Hell.el('button', 'btn big', 'اربط التطبيق');
-    var msg = Hell.el('p', 'muted', '');
     btn.onclick = function () {
-      var value = (code.value || '').trim().toUpperCase();
-      if (!value) { Hell.toast('اكتب كود الربط'); return; }
+      var value = (token.value || '').trim();
+      if (!value) { Hell.toast('اكتب التوكن'); return; }
       btn.disabled = true;
-      msg.textContent = 'بيدور على الإعدادات...';
-      fetch(prov.url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: value })
-      }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
-        .then(function (res) {
-          btn.disabled = false;
-          if (!res.ok || !res.body || !res.body.channel) {
-            msg.textContent = 'الكود مش مظبوط أو منتهي.';
+      msg.textContent = 'بيتحقق من التوكن...';
+      fetch('https://api.telegram.org/bot' + value + '/getMe')
+        .then(function (r) { return r.json(); })
+        .then(function (me) {
+          if (!me || !me.ok) {
+            btn.disabled = false;
+            msg.textContent = 'تليجرام رفض التوكن: ' + ((me && me.description) || 'مش معروف') + '. خده من BotFather تاني.';
+            Hell.save('conn', null);
             return;
           }
-          Hell.save('conn', { channel: res.body.channel, data: res.body.data || {} });
-          Hell.toast('اتربط');
-          Hell.refresh();
+          var username = me.result.username || '';
+          msg.textContent = 'البوت تمام: @' + username + '. بدور على شاتك...';
+          return fetch('https://api.telegram.org/bot' + value + '/getUpdates?limit=20')
+            .then(function (r) { return r.json(); })
+            .then(function (updates) {
+              btn.disabled = false;
+              var chatId = '';
+              var list = (updates && updates.result) || [];
+              for (var i = list.length - 1; i >= 0; i -= 1) {
+                var m = list[i].message || list[i].edited_message || list[i].my_chat_member;
+                var chat = m && (m.chat || m);
+                if (chat && chat.id) { chatId = String(chat.id); break; }
+              }
+              if (!chatId) {
+                msg.textContent = 'البوت شغال (@' + username + ') بس مبعتلهوش رسالة. افتح تليجرام وابعت للبوت /start وبعدها دوس تحقق تاني.';
+                save(value, '', username);
+                chatLine.textContent = '';
+                return;
+              }
+              save(value, chatId, username);
+              msg.textContent = 'متصل بالبوت: @' + username;
+              chatLine.textContent = 'الشات: ' + chatId + ' — جرب من تبويب "تتبع وبث" زرار رسالة التجربة.';
+              Hell.toast('اتحفظ');
+            });
         })
         .catch(function (e) {
           btn.disabled = false;
-          msg.textContent = 'مش قادر أوصل للسيرفر: ' + e.message;
+          msg.textContent = 'مش قادر أوصل لتليجرام: ' + e.message;
         });
     };
-    card.appendChild(code);
+
     card.appendChild(btn);
     card.appendChild(msg);
-    root.appendChild(card);
+    card.appendChild(chatLine);
 
-    var note = Hell.el('div', 'card');
-    note.appendChild(Hell.el('p', 'muted', 'التوكن مش متخزن في التطبيق ولا في الريبو. التطبيق بياخده من سيرفر الهيل بيلدر بالكود ده وبيحفظه على الجهاز.'));
-    root.appendChild(note);
+    if (conn && data.token) {
+      var out = Hell.el('button', 'btn ghost', 'افصل البوت');
+      out.onclick = function () {
+        Hell.save('conn', null);
+        if (N && N.setBot) N.setBot('', '');
+        Hell.toast('اتفصل');
+        Hell.refresh();
+      };
+      card.appendChild(out);
+    }
+    root.appendChild(card);
   }
 });
