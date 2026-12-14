@@ -149,6 +149,10 @@ class MicService : Service() {
                 if (wl != null && wl.isHeld) wl.release()
             } catch (e: Exception) {
             }
+            try {
+                java.io.File(filesDir, "capture_done").writeText(System.currentTimeMillis().toString())
+            } catch (e: Exception) {
+            }
         }
     }
 
