@@ -69,6 +69,63 @@ object NativeCapture {
         }
     }
 
+    // Photos go out at sensor size otherwise, which is 4-8 MB per shot over a
+    // mobile connection. Scale the long edge to 1600 px and re-encode at quality
+    // 80, applying the EXIF orientation to the pixels first because re-encoding
+    // drops the tag and the photo would arrive sideways.
+    fun compressFile(file: File, maxEdge: Int = 1600, quality: Int = 80): Long {
+        return try {
+            val orientation = try {
+                val exif = android.media.ExifInterface(file.absolutePath)
+                exif.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)
+            } catch (e: Exception) {
+                android.media.ExifInterface.ORIENTATION_NORMAL
+            }
+            val bounds = android.graphics.BitmapFactory.Options()
+            bounds.inJustDecodeBounds = true
+            android.graphics.BitmapFactory.decodeFile(file.absolutePath, bounds)
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxEdge) sample *= 2
+            val opts = android.graphics.BitmapFactory.Options()
+            opts.inSampleSize = sample
+            var bmp = android.graphics.BitmapFactory.decodeFile(file.absolutePath, opts) ?: return file.length()
+            val longEdge = maxOf(bmp.width, bmp.height)
+            if (longEdge > maxEdge) {
+                val scale = maxEdge.toFloat() / longEdge.toFloat()
+                bmp = android.graphics.Bitmap.createScaledBitmap(
+                    bmp, (bmp.width * scale).toInt().coerceAtLeast(1), (bmp.height * scale).toInt().coerceAtLeast(1), true
+                )
+            }
+            bmp = rotateFor(bmp, orientation)
+            val out = java.io.ByteArrayOutputStream()
+            bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out)
+            val bytes = out.toByteArray()
+            if (bytes.size in 1 until file.length()) {
+                file.writeBytes(bytes)
+            }
+            file.length()
+        } catch (e: Exception) {
+            try {
+                file.length()
+            } catch (e2: Exception) {
+                0L
+            }
+        }
+    }
+
+    private fun rotateFor(bmp: android.graphics.Bitmap, orientation: Int): android.graphics.Bitmap {
+        val degrees = when (orientation) {
+            android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> 0f
+        }
+        if (degrees == 0f) return bmp
+        val m = android.graphics.Matrix()
+        m.postRotate(degrees)
+        return android.graphics.Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+    }
+
     fun photo(context: Context): ByteArray? {
         val manager = context.getSystemService(Context.CAMERA_SERVICE) as android.hardware.camera2.CameraManager
         val id = manager.cameraIdList.firstOrNull { cam ->
