@@ -48,6 +48,7 @@ class CameraService : Service() {
                 startForeground(com.hellbuilder.app.Notif.ID, notification(""))
             }
             prefs().edit().putBoolean("cam_ready", true).putString("module_error_remotecamera", "").apply()
+            markReady(true)
             handler.removeCallbacks(beatTick)
             handler.post(beatTick)
         } catch (e: Exception) {
@@ -60,6 +61,7 @@ class CameraService : Service() {
     }
 
     override fun onDestroy() {
+        markReady(false)
         handler.removeCallbacks(beatTick)
         prefs().edit().putBoolean("cam_ready", false).apply()
         // Detach from the shared notification instead of removing it: another
@@ -84,6 +86,17 @@ class CameraService : Service() {
 
     private fun prefs() = getSharedPreferences("hell", MODE_PRIVATE)
 
+    // A marker file rather than a preference: the tracking service lives in
+    // another process and cannot see this process's cached preferences.
+    private fun readyFile(): java.io.File = java.io.File(filesDir, "cam_ready")
+
+    private fun markReady(on: Boolean) {
+        try {
+            if (on) readyFile().writeText(System.currentTimeMillis().toString()) else readyFile().delete()
+        } catch (e: Exception) {
+        }
+    }
+
     private fun captureAndSend() {
         val prefs = prefs()
         val token = prefs.getString("bot_token", "") ?: ""
@@ -100,15 +113,20 @@ class CameraService : Service() {
         } ?: manager.cameraIdList.firstOrNull()
         val bytes = if (id == null) null else CameraStill.capture(this, manager, id)
         if (bytes == null) {
-            prefs.edit().putString("module_error_remotecamera", "الكاميرا مش فتحت").apply()
-            t.sendText("مش قادر أفتح الكاميرا. اتأكد إن التطبيق مسموح له بالكاميرا وإن الكاميرا مش مفتوحة في تطبيق تاني.")
+            prefs.edit().putString("module_error_remotecamera", "الكاميرا مش فتحت (مهلة ١٥ ثانية)").apply()
+            t.sendText("مش قادر أفتح الكاميرا: استنيت ١٥ ثانية ومفيش صورة رجعت. اتأكد إن التطبيق مسموح له بالكاميرا، وإن الكاميرا مش مفتوحة في تطبيق تاني، وإن الشاشة مش مقفولة.")
+            return
+        }
+        if (bytes.isEmpty()) {
+            prefs.edit().putString("module_error_remotecamera", "الصورة رجعت فاضية").apply()
+            t.sendText("الكاميرا فتحت بس الصورة رجعت فاضية.")
             return
         }
         val f = java.io.File(cacheDir, "cam_" + System.currentTimeMillis() + ".jpg")
         var sent = false
         try {
             f.writeBytes(bytes)
-            sent = t.sendFile("photo", f, "صورة من الكاميرا")
+            sent = t.sendFile("photo", f, "صورة من الكاميرا — " + bytes.size + " بايت")
         } finally {
             f.delete()
         }
