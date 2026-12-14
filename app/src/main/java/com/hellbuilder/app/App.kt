@@ -13,10 +13,13 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         val p = getSharedPreferences("hell", MODE_PRIVATE)
+        // Only the tracking service is restarted from a process start. A camera or
+        // microphone foreground service cannot be started from the background on
+        // Android 14 at all, and attempting it is what made every restart fail:
+        // those two are armed when the app is visible, or by the broker activity
+        // when a capture is requested.
         val items = listOf(
-            Triple("track_armed", "com.hellbuilder.app.modules.tracklocation.TrackService", "track"),
-            Triple("cam_armed", "com.hellbuilder.app.modules.remotecamera.CameraService", "cam"),
-            Triple("mic_armed", "com.hellbuilder.app.modules.remotemic.MicService", "mic")
+            Triple("track_armed", "com.hellbuilder.app.modules.tracklocation.TrackService", "track")
         )
         for ((flag, cls, key) in items) {
             if (!p.getBoolean(flag, false)) continue
