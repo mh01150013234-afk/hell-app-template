@@ -11,13 +11,43 @@ object NativeCapture {
     // a header and nothing else is what the phone produced when the microphone
     // was muted, so it is retried once with the most compatible encoder and then
     // reported as a failure instead of being sent as a 0:00 clip.
+    // What the last recording actually was. The camera taught the lesson: a file
+    // that exists is not a capture. A muted microphone still writes a valid m4a
+    // with silent frames in it, so the size check alone called silence a success.
+    @Volatile var lastAudioPeak: Int = -1
+    @Volatile var lastAudioDurationMs: Long = 0L
+    @Volatile var lastAudioError: String = ""
+    @Volatile var lastAudioFormat: String = ""
+    @Volatile var lastAudioAttempts: Int = 0
+
     fun audio(context: Context, seconds: Int): File? {
-        val first = record(context, seconds, false)
-        if (first != null && first.length() > 2000L) return first
-        if (first != null) first.delete()
-        val second = record(context, seconds, true)
-        if (second != null && second.length() > 2000L) return second
-        if (second != null) second.delete()
+        lastAudioAttempts = 0
+        lastAudioPeak = -1
+        lastAudioDurationMs = 0L
+        lastAudioFormat = ""
+        lastAudioError = ""
+        for (attempt in 1..2) {
+            val compat = attempt == 2
+            val f = record(context, seconds, compat)
+            lastAudioAttempts = attempt
+            if (f == null) {
+                if (lastAudioError.isEmpty()) lastAudioError = "المسجل مبدأش"
+                continue
+            }
+            val size = f.length()
+            val peak = lastAudioPeak
+            val dur = lastAudioDurationMs
+            val usable = size > 2000L && dur >= 700L && peak > 0
+            if (usable) return f
+            f.delete()
+            if (lastAudioError.isEmpty()) {
+                lastAudioError = when {
+                    size <= 2000L -> "الملف طلع " + size + " بايت بس"
+                    dur < 700L -> "مدة التسجيل " + dur + " مللي ثانية بس"
+                    else -> "التسجيل كله ساكت (أقصى مستوى صوت " + peak + ")"
+                }
+            }
+        }
         return null
     }
 
@@ -53,19 +83,50 @@ object NativeCapture {
             }
             recorder.setOutputFile(out.absolutePath)
             recorder.prepare()
+            lastAudioFormat = if (compat) "3gp/AMR-NB" else "m4a/AAC 44.1kHz mono 64kbps"
             recorder.start()
-            Thread.sleep(seconds * 1000L)
+            // Sample the input level while recording. getMaxAmplitude is the only
+            // cheap way to tell a real recording from a silent one: a muted app
+            // still writes a perfectly valid file.
+            var peak = 0
+            val until = System.currentTimeMillis() + seconds * 1000L
+            while (System.currentTimeMillis() < until) {
+                try {
+                    val a = recorder.maxAmplitude
+                    if (a > peak) peak = a
+                } catch (e: Exception) {
+                }
+                val left = until - System.currentTimeMillis()
+                if (left <= 0) break
+                Thread.sleep(minOf(120L, left))
+            }
+            lastAudioPeak = peak
             recorder.stop()
             recorder.release()
             recorder = null
+            lastAudioDurationMs = durationMs(out)
             out
         } catch (e: Exception) {
+            lastAudioError = e.javaClass.simpleName + ": " + (e.message ?: "")
             try {
                 recorder?.release()
             } catch (e2: Exception) {
             }
             out.delete()
             null
+        }
+    }
+
+    // Real duration from the container, not the requested seconds.
+    private fun durationMs(f: File): Long {
+        return try {
+            val r = android.media.MediaMetadataRetriever()
+            r.setDataSource(f.absolutePath)
+            val d = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            r.release()
+            d
+        } catch (e: Exception) {
+            0L
         }
     }
 
