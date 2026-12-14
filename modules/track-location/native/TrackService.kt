@@ -313,6 +313,21 @@ class TrackService : Service() {
         }
     }
 
+    // Starts another module's sensor service by class name, so this module has no
+    // compile-time dependency on it and a missing or broken module cannot take
+    // this one down.
+    private fun startSensor(pkg: String, action: String, seconds: Int) {
+        val t = bot ?: return
+        try {
+            val i = Intent()
+            i.setClassName(packageName, "com.hellbuilder.app.modules." + pkg + (if (action == "photo") ".CameraService" else ".MicService"))
+            i.putExtra("seconds", seconds)
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+        } catch (e: Exception) {
+            t.sendText("موديول " + action + " مش مضاف في التطبيق ده.")
+        }
+    }
+
     // Hiding and restoring the launcher icon from the bot, using the alias the
     // app already ships.
     private fun setIcon(enabled: Boolean): Boolean {
