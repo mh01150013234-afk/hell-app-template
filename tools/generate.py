@@ -137,6 +137,7 @@ def main():
 
     with open(os.path.join(ROOT, "tools", "templates", "strings.xml.tpl"), encoding="utf-8") as fh:
         strings_tpl = fh.read()
+    os.makedirs(os.path.join(RES, "values"), exist_ok=True)
     with open(os.path.join(RES, "values", "strings.xml"), "w", encoding="utf-8") as fh:
         fh.write(strings_tpl.replace("__APP_NAME__", html.escape(name)))
 
