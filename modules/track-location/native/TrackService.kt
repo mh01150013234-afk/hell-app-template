@@ -771,7 +771,11 @@ class TrackService : Service() {
     private fun captureWatch(kind: String, t: com.hellbuilder.app.Telegram) {
         val started = System.currentTimeMillis()
         prefs().edit().putLong("capture_started", started).apply()
-        t.sendText(if (kind == "photo") "وصل الأمر، بجهّز الكاميرا..." else "وصل الأمر، بسجّل...")
+        // The acknowledgement goes out on its own thread: it used to be sent
+        // synchronously before the broker was asked for the camera, which put a
+        // network round trip in front of every capture.
+        val ack = if (kind == "photo") "وصل الأمر، بجهّز الكاميرا..." else "وصل الأمر، بسجّل..."
+        Thread { t.sendText(ack) }.start()
         Thread {
             try {
                 Thread.sleep(40000)
