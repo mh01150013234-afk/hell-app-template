@@ -113,6 +113,10 @@ window.HellCallbacks = window.HellCallbacks || {};
     var list = window.__hellList || [];
     var m = list[i];
     if (!m) return;
+    if (window.__hellActive && window.__hellActive.destroy) {
+      try { window.__hellActive.destroy(); } catch (e) {}
+    }
+    window.__hellActive = m;
     active = i;
     var tabs = document.querySelectorAll('#tabbar .tab');
     for (var t = 0; t < tabs.length; t++) tabs[t].classList.toggle('active', t === i);

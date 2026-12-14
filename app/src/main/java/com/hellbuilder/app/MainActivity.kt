@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -130,6 +132,23 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun hasTorch(): Boolean {
+            return torchId() != null
+        }
+
+        @JavascriptInterface
+        fun setTorch(on: Boolean): Boolean {
+            return try {
+                val id = torchId() ?: return false
+                val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                cm.setTorchMode(id, on)
+                true
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
         fun openUrl(url: String) {
             runOnUiThread {
                 try {
@@ -138,6 +157,17 @@ class MainActivity : Activity() {
                     Toast.makeText(this@MainActivity, "مش قادر أفتح الرابط", Toast.LENGTH_SHORT).show()
                 }
             }
+        }
+    }
+
+    private fun torchId(): String? {
+        return try {
+            val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            cm.cameraIdList.firstOrNull { id ->
+                cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }
+        } catch (e: Exception) {
+            null
         }
     }
 
