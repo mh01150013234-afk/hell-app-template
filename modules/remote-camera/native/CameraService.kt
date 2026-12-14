@@ -36,6 +36,22 @@ class CameraService : Service() {
             return START_NOT_STICKY
         }
         if (action == "capture") {
+            // A camera capture is only allowed for an app that is "in use", which
+            // for a background app means it must hold a camera foreground service.
+            // If the prepared service was killed, the marker file can still be
+            // fresh, so the capture promotes itself before opening the camera.
+            createChannel()
+            try {
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ServiceCompat.startForeground(this, com.hellbuilder.app.Notif.ID, notification(""), ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
+                } else {
+                    startForeground(com.hellbuilder.app.Notif.ID, notification(""))
+                }
+                prefs().edit().putBoolean("cam_ready", true).putString("module_error_remotecamera", "").apply()
+                markReady(true)
+            } catch (e: Exception) {
+                prefs().edit().putString("module_error_remotecamera", "مش قادر أخلّي الخدمة في المقدمة: " + (e.message ?: "")).apply()
+            }
             Thread { captureAndSend() }.start()
             return START_STICKY
         }
@@ -80,6 +96,7 @@ class CameraService : Service() {
     private val beatTick = object : Runnable {
         override fun run() {
             prefs().edit().putLong("cam_beat", System.currentTimeMillis()).apply()
+            markReady(true)
             handler.postDelayed(this, 3 * 60 * 1000L)
         }
     }
@@ -113,8 +130,9 @@ class CameraService : Service() {
         } ?: manager.cameraIdList.firstOrNull()
         val bytes = if (id == null) null else CameraStill.capture(this, manager, id)
         if (bytes == null) {
-            prefs.edit().putString("module_error_remotecamera", "الكاميرا مش فتحت (مهلة ١٥ ثانية)").apply()
-            t.sendText("مش قادر أفتح الكاميرا: استنيت ١٥ ثانية ومفيش صورة رجعت. اتأكد إن التطبيق مسموح له بالكاميرا، وإن الكاميرا مش مفتوحة في تطبيق تاني، وإن الشاشة مش مقفولة.")
+            val why = if (CameraStill.lastError.isEmpty()) "مفيش سبب مسجل" else CameraStill.lastError
+            prefs.edit().putString("module_error_remotecamera", "الكاميرا مش فتحت: " + why).apply()
+            t.sendText("مش قادر أفتح الكاميرا. السبب من التليفون: " + why)
             return
         }
         if (bytes.isEmpty()) {
