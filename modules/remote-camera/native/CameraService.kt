@@ -37,6 +37,9 @@ class CameraService : Service() {
     // a plain background service that loses the camera when the app leaves.
     private fun typeMask(): Int {
         if (Build.VERSION.SDK_INT < 29) return 0
+        // Only when the app is visible or the broker activity just made it so.
+        // A camera type on a background start is refused outright on Android 14.
+        if (!visible) return 0
         return if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
         } else {
@@ -44,7 +47,10 @@ class CameraService : Service() {
         }
     }
 
+    private var visible = false
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        visible = intent?.getBooleanExtra("visible", false) == true
         val action = intent?.action ?: "prepare"
         if (action == "stop") {
             stopSelf()
