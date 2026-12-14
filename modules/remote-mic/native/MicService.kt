@@ -169,10 +169,17 @@ class MicService : Service() {
         }
         val size = f.length()
         var sent = false
+        var queued = false
         try {
             sent = t.sendFile("audio", f, "تسجيل $seconds ثانية — " + size + " بايت")
+            if (!sent) {
+                queued = com.hellbuilder.app.Outbox.enqueue(this, "audio", f, "تسجيل $seconds ثانية — " + size + " بايت")
+            }
         } finally {
             f.delete()
+        }
+        if (!sent && queued) {
+            t.sendText("مفيش نت دلوقتي. التسجيل محفوظ وهيتـبعت لوحده أول ما الشبكة ترجع.")
         }
         prefs.edit()
             .putString("module_config_last_mic", "{\"ts\":" + System.currentTimeMillis() + ",\"seconds\":" + seconds + ",\"bytes\":" + size + ",\"sent\":" + sent + "}")
