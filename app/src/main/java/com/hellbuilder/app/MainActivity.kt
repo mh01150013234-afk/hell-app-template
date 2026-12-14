@@ -354,6 +354,19 @@ class MainActivity : Activity() {
             return false
         }
 
+        // What the phone said when the tracking service asked to run in the
+        // foreground: "1" when it worked, "0|error" when it did not. A file,
+        // because the service lives in another process.
+        @JavascriptInterface
+        fun fgsState(): String {
+            return try {
+                val f = java.io.File(filesDir, "fgs")
+                if (!f.exists()) "none" else f.readText().trim()
+            } catch (e: Exception) {
+                "none"
+            }
+        }
+
         @JavascriptInterface
         fun notificationAccess(): Boolean = BotCommands.notifAccess(this@MainActivity)
 
