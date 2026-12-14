@@ -19,5 +19,12 @@
       "modules/self-check/screen.js"
     ]
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "bot": [
+    {
+      "command": "status",
+      "label": "🩺 الحالة",
+      "desc": "يقولك إيه شغال وإيه الناقص"
+    }
+  ]
 }

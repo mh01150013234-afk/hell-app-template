@@ -45,5 +45,12 @@
       "modules/remote-mic/native/MicService.kt"
     ]
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "bot": [
+    {
+      "command": "mic",
+      "label": "🎙️ تسجيل",
+      "desc": "يسجل صوت ويبعته"
+    }
+  ]
 }

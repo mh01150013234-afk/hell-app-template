@@ -38,5 +38,12 @@
       "modules/remote-camera/native/CameraService.kt"
     ]
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "bot": [
+    {
+      "command": "photo",
+      "label": "📷 صورة",
+      "desc": "يصوّر ويبعت الصورة"
+    }
+  ]
 }

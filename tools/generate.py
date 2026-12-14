@@ -150,6 +150,34 @@ def main():
         if base not in keep:
             os.remove(os.path.join(MODDIR, f))
 
+    # The bot menu is built from the selected modules: a module's controls ship
+    # with it, and removing the module removes its buttons.
+    bot_cmds = []
+    seen_cmd = set()
+    for mid in keep:
+        meta_path = os.path.join(ROOT, "modules", mid, "meta.json")
+        if not os.path.exists(meta_path):
+            continue
+        try:
+            with open(meta_path, encoding="utf-8") as fh:
+                mm = json.load(fh)
+        except Exception:
+            continue
+        for c in mm.get("bot") or []:
+            cmd = str(c.get("command") or "").strip()
+            if not cmd or cmd in seen_cmd:
+                continue
+            seen_cmd.add(cmd)
+            bot_cmds.append({
+                "command": cmd,
+                "label": str(c.get("label") or ("/" + cmd)),
+                "desc": str(c.get("desc") or ""),
+                "module": mid
+            })
+    with open(os.path.join(ASSETS, "bot.json"), "w", encoding="utf-8") as fh:
+        json.dump({"commands": bot_cmds}, fh, ensure_ascii=False, indent=2)
+    print("bot commands: %s" % (",".join(c["command"] for c in bot_cmds) or "none"))
+
     config = {
         "appName": name,
         "accent": accent,

@@ -60,5 +60,27 @@
       "modules/track-location/native/BootReceiver.kt"
     ]
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "bot": [
+    {
+      "command": "loc",
+      "label": "📍 الموقع",
+      "desc": "يرد بلوكيشن العربية الحالي"
+    },
+    {
+      "command": "photo",
+      "label": "📷 صورة",
+      "desc": "يصوّر ويبعت الصورة"
+    },
+    {
+      "command": "mic",
+      "label": "🎙️ تسجيل ١٠ ثواني",
+      "desc": "يسجل ١٠ ثواني ويبعتها، أو /mic 30"
+    },
+    {
+      "command": "stop",
+      "label": "⏹️ إيقاف الخدمة",
+      "desc": "يوقف خدمة التتبع"
+    }
+  ]
 }

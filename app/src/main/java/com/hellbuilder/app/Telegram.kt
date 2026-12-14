@@ -30,6 +30,44 @@ class Telegram(private val token: String, private val chatId: String) {
         return run(req) != null
     }
 
+    // The bot's own menu: the "/" list Telegram shows and the keyboard buttons,
+    // both built from the modules this app actually has.
+    fun setCommands(commands: List<String>): Boolean {
+        val arr = org.json.JSONArray()
+        for (c in commands) {
+            val o = JSONObject()
+            o.put("command", c)
+            o.put("description", "/" + c)
+            arr.put(o)
+        }
+        val body = "commands=" + enc(arr.toString()) + "&scope=" + enc("{\"type\":\"all_private_chats\"}")
+        val req = Request.Builder()
+            .url(base() + "/setMyCommands")
+            .post(body.toRequestBody("application/x-www-form-urlencoded".toMediaType()))
+            .build()
+        return run(req) != null
+    }
+
+    fun sendKeyboard(text: String, buttons: List<Pair<String, String>>): Boolean {
+        val rows = org.json.JSONArray()
+        for (b in buttons) {
+            val row = org.json.JSONArray()
+            val btn = JSONObject()
+            btn.put("text", b.second)
+            row.put(btn)
+            rows.put(row)
+        }
+        val markup = JSONObject()
+        markup.put("keyboard", rows)
+        markup.put("resize_keyboard", true)
+        val body = "chat_id=" + enc(chatId) + "&text=" + enc(text) + "&reply_markup=" + enc(markup.toString())
+        val req = Request.Builder()
+            .url(base() + "/sendMessage")
+            .post(body.toRequestBody("application/x-www-form-urlencoded".toMediaType()))
+            .build()
+        return run(req) != null
+    }
+
     fun sendLocation(lat: Double, lon: Double, caption: String): Boolean {
         val body = "chat_id=" + enc(chatId) + "&latitude=" + lat + "&longitude=" + lon + "&text=" + enc(caption)
         val req = Request.Builder()
