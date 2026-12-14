@@ -54,6 +54,15 @@ Hell.registerModule({
       var p = {};
       try { p = JSON.parse(N.permissionState()); } catch (e) {}
 
+      var fgs = 'none';
+      try { fgs = N.fgsState(); } catch (e) {}
+      if (fgs === 'none') {
+        row(false, 'الخدمة في المقدمة', 'لسه ماشتغلتش. دوس "تشغيل الخدمة" من تبويب تتبع وبث');
+      } else if (fgs.charAt(0) === '1') {
+        row(true, 'الخدمة في المقدمة', '');
+      } else {
+        row(false, 'الخدمة في المقدمة', 'التليفون رفض: ' + fgs.substring(2));
+      }
       row(!!(conn && d.token && d.chatId), 'البوت متظبط', 'افتح تبويب "ربط التطبيق" وحط التوكن ودوس تحقق');
       row(!!p.fine, 'صلاحية الموقع', 'من تبويب "تتبع وبث" دوس "افتح صلاحية الموقع"');
       row(!!p.background, 'الموقع مسموح دايماً', 'دوس "صلاحية الموقع دايمًا" واختار السماح دايماً');
