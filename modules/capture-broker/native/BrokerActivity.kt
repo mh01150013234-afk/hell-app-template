@@ -49,7 +49,10 @@ class BrokerActivity : Activity() {
         Thread {
             var error = ""
             try {
-                Thread.sleep(400)
+                // onResume already means the activity is on screen, so there is
+                // nothing to wait for: this was 400 ms of dead time in front of
+                // every capture.
+                Thread.sleep(120)
                 val f = File(filesDir, "capture_request.json")
                 if (!f.exists()) {
                     error = "مفيش طلب محفوظ"
@@ -76,8 +79,10 @@ class BrokerActivity : Activity() {
                 File(filesDir, "capture_broker_error").writeText(error)
             } catch (e: Exception) {
             }
+            // Long enough for the foreground service start to take effect, short
+            // enough that the transparent window is barely seen.
             try {
-                Thread.sleep(1200)
+                Thread.sleep(800)
             } catch (e: Exception) {
             }
             runOnUiThread { finish() }
