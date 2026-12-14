@@ -29,6 +29,7 @@ import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.hellbuilder.app.MainActivity
 import com.hellbuilder.app.R
 import com.hellbuilder.app.Telegram
 import org.json.JSONObject
@@ -220,7 +221,7 @@ class TrackService : Service() {
                     t.sendLocation(lat, lon, "https://maps.google.com/?q=$lat,$lon")
                 }
             }
-            "photo", "cam" -> startSensor("remotecamera", "photo")
+            "photo", "cam" -> startSensor("remotecamera", "photo", 0)
             "mic", "record" -> {
                 val seconds = parts.getOrNull(1)?.toIntOrNull() ?: 10
                 startSensor("remotemic", "mic", seconds.coerceIn(3, 60))
