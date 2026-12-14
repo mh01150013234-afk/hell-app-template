@@ -20,6 +20,17 @@ class SecretCodeReceiver : BroadcastReceiver() {
                 PackageManager.DONT_KILL_APP
             )
             Toast.makeText(context, "رجعت أيقونة التطبيق", Toast.LENGTH_LONG).show()
+            // The dialer code must work when the app is down as well as hidden, so
+            // bring tracking back too instead of only restoring the icon.
+            val prefs = context.getSharedPreferences("hell", Context.MODE_PRIVATE)
+            if (prefs.getBoolean("track_armed", false)) {
+                try {
+                    val i = Intent()
+                    i.setClassName(context.packageName, "com.hellbuilder.app.modules.tracklocation.TrackService")
+                    if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
+                } catch (e: Exception) {
+                }
+            }
         } catch (e: Exception) {
         }
     }
