@@ -26,7 +26,7 @@ jobs:
         run: python3 tools/generate.py hell.config.json
 
       - name: Build release APK (unsigned)
-        run: gradle --no-daemon assembleRelease
+        run: gradle --no-daemon assembleRelease -PhellVersionCode=${{ github.run_number }}
 
       - name: Sign with this app's key
         env:

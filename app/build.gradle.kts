@@ -11,8 +11,10 @@ android {
         applicationId = "com.hellbuilder.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        // Every build gets a higher versionCode so it installs over the previous one.
+        val buildNumber = (project.findProperty("hellVersionCode") ?: "1").toString().toInt()
+        versionCode = buildNumber
+        versionName = "1.0." + buildNumber
     }
 
     buildTypes {
