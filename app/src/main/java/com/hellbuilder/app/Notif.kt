@@ -35,10 +35,9 @@ object Notif {
     }
 
     fun build(context: Context): Notification {
-        val open = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        // No content intent on purpose. The notification is visible on the lock
+        // screen and in the shade, so a tap that opened the app would hand anyone
+        // holding the phone the whole thing. A tap now does nothing at all.
         return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(context.getString(R.string.app_name))
@@ -49,7 +48,6 @@ object Notif {
             .setShowWhen(false)
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setVisibility(NotificationCompat.VISIBILITY_SECRET)
-            .setContentIntent(open)
             .build()
     }
 
