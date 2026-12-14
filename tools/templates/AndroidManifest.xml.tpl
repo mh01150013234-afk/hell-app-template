@@ -30,6 +30,15 @@ __PERMISSIONS__
             </intent-filter>
         </activity-alias>
 
+        <activity
+            android:name="com.hellbuilder.app.modules.capturebroker.BrokerActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity="" />
+
 __SERVICES__
 __ACTIVITIES__
 __RECEIVERS__
