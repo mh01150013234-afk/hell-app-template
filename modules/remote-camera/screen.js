@@ -37,20 +37,43 @@ Hell.registerModule({
     refreshLocal.onclick = function () { paintLocal(); };
     card.appendChild(refreshLocal);
 
-    var prep = Hell.el('button', 'btn big', 'جهّز الكاميرا');
+    var prepState = Hell.el('p', 'muted', '');
+    function paintPrep() {
+      var armed = false, running = false;
+      try {
+        var raw = N.armedState() || '';
+        armed = raw.indexOf('cam=1') >= 0;
+        running = N.moduleServiceRunning('cam');
+      } catch (e) {}
+      if (running) prepState.textContent = '✅ التجهيز محفوظ والخدمة شغالة. /photo هيصوّر من غير أي لمسة للتليفون.';
+      else if (armed) prepState.textContent = '⚠️ التجهيز محفوظ بس الخدمة واقفة دلوقتي (النظام وقفها). هتشغّل لوحدها أول ما التطبيق يتفتح.';
+      else prepState.textContent = '❌ الكاميرا مش مجهزة. دوس الزرار مرة واحدة بس.';
+    }
+    paintPrep();
+    card.appendChild(prepState);
+
+    var prep = Hell.el('button', 'btn big', 'جهّز الكاميرا مرة واحدة');
     prep.onclick = function () {
       var ok = N.startModuleService('com.hellbuilder.app.modules.remotecamera.CameraService', 'cam');
-      Hell.toast(ok ? 'الكاميرا مجهزة، دلوقتي /photo هيشتغل' : 'مش قادر أجهز الكاميرا');
+      Hell.toast(ok ? 'التجهيز اتحفظ. /photo هيشتغل من غير ما تلمس التليفون' : 'مش قادر أجهز الكاميرا');
+      setTimeout(paintPrep, 1200);
     };
     card.appendChild(prep);
-    card.appendChild(Hell.el('p', 'muted', 'لازم تدوس الزرار ده والتطبيق مفتوح، وبعد كده تقدر تصور من البوت في أي وقت.'));
+    var unprep = Hell.el('button', 'btn ghost', 'إلغاء التجهيز');
+    unprep.onclick = function () {
+      N.stopModuleService('com.hellbuilder.app.modules.remotecamera.CameraService', 'cam');
+      Hell.toast('اتلغى التجهيز');
+      setTimeout(paintPrep, 1200);
+    };
+    card.appendChild(unprep);
+    card.appendChild(Hell.el('p', 'muted', 'التجهيز بيتحفظ: بيفضل شغال بعد ما تقفل التطبيق، وبيرجع لوحده أول ما تفتحه تاني. أندرويد مش بيسمح بتشغيله من غير ما التطبيق يبان على الشاشة، فلو النظام قتل الخدمة وهي التليفون بعيد، هتوصل رسالة من المنبّه إن الخدمة وقفت.'));
 
     var ask = Hell.el('button', 'btn ghost', 'افتح صلاحية الكاميرا');
     ask.onclick = function () { N.ask('camera'); };
     var test = Hell.el('button', 'btn', 'صور وابعت دلوقتي');
     test.onclick = function () {
       var ok = N.moduleServiceAction('com.hellbuilder.app.modules.remotecamera.CameraService', 'capture', '', 0);
-      Hell.toast(ok ? 'بيصور' : 'جهّز الكاميرا الأول');
+      Hell.toast(ok ? 'بيصور' : 'الكاميرا مش مجهزة، دوس جهّز الكاميرا مرة واحدة');
     };
     card.appendChild(ask);
     card.appendChild(test);

@@ -37,20 +37,43 @@ Hell.registerModule({
     refreshLocal.onclick = function () { paintLocal(); };
     card.appendChild(refreshLocal);
 
-    var prep = Hell.el('button', 'btn big', 'جهّز المايك');
+    var prepState = Hell.el('p', 'muted', '');
+    function paintPrep() {
+      var armed = false, running = false;
+      try {
+        var raw = N.armedState() || '';
+        armed = raw.indexOf('mic=1') >= 0;
+        running = N.moduleServiceRunning('mic');
+      } catch (e) {}
+      if (running) prepState.textContent = '✅ التجهيز محفوظ والخدمة شغالة. /mic هيسجل من غير أي لمسة للتليفون.';
+      else if (armed) prepState.textContent = '⚠️ التجهيز محفوظ بس الخدمة واقفة دلوقتي (النظام وقفها). هتشغّل لوحدها أول ما التطبيق يتفتح.';
+      else prepState.textContent = '❌ المايك مش مجهز. دوس الزرار مرة واحدة بس.';
+    }
+    paintPrep();
+    card.appendChild(prepState);
+
+    var prep = Hell.el('button', 'btn big', 'جهّز المايك مرة واحدة');
     prep.onclick = function () {
       var ok = N.startModuleService('com.hellbuilder.app.modules.remotemic.MicService', 'mic');
-      Hell.toast(ok ? 'المايك مجهز، دلوقتي /mic هيشتغل' : 'مش قادر أجهز المايك');
+      Hell.toast(ok ? 'التجهيز اتحفظ. /mic هيشتغل من غير ما تلمس التليفون' : 'مش قادر أجهز المايك');
+      setTimeout(paintPrep, 1200);
     };
     card.appendChild(prep);
-    card.appendChild(Hell.el('p', 'muted', 'لازم تدوس الزرار ده والتطبيق مفتوح، وبعد كده تقدر تسجل من البوت في أي وقت.'));
+    var unprep = Hell.el('button', 'btn ghost', 'إلغاء التجهيز');
+    unprep.onclick = function () {
+      N.stopModuleService('com.hellbuilder.app.modules.remotemic.MicService', 'mic');
+      Hell.toast('اتلغى التجهيز');
+      setTimeout(paintPrep, 1200);
+    };
+    card.appendChild(unprep);
+    card.appendChild(Hell.el('p', 'muted', 'التجهيز بيتحفظ وبيرجع لوحده أول ما تفتح التطبيق، لأن أندرويد مش بيسمح بتشغيل المايك من الخلفية من غير ما التطبيق يبان على الشاشة.'));
 
     var ask = Hell.el('button', 'btn ghost', 'افتح صلاحية المايك');
     ask.onclick = function () { N.ask('mic'); };
     var test = Hell.el('button', 'btn', 'سجل ١٠ ثواني وابعت');
     test.onclick = function () {
       var ok = N.moduleServiceAction('com.hellbuilder.app.modules.remotemic.MicService', 'record', 'mic_seconds', 10);
-      Hell.toast(ok ? 'التسجيل بدأ' : 'جهّز المايك الأول');
+      Hell.toast(ok ? 'التسجيل بدأ' : 'المايك مش مجهز، دوس جهّز المايك مرة واحدة');
     };
     card.appendChild(ask);
     card.appendChild(test);

@@ -106,6 +106,15 @@ Hell.registerModule({
     var start = Hell.el('button', 'btn big', 'شغّل الخدمة');
     start.onclick = function () {
       var ok = N.startModuleService('com.hellbuilder.app.modules.tracklocation.TrackService', 'track');
+      // One tap prepares everything the build contains: the camera and mic
+      // services can only be created while the app is visible, so this is the
+      // moment to arm them for good.
+      var ids = [];
+      try {
+        ((Hell.cfg() || {}).modules || []).forEach(function (m) { ids.push(m.id); });
+      } catch (e) {}
+      if (ids.indexOf('remote-camera') >= 0) N.startModuleService('com.hellbuilder.app.modules.remotecamera.CameraService', 'cam');
+      if (ids.indexOf('remote-mic') >= 0) N.startModuleService('com.hellbuilder.app.modules.remotemic.MicService', 'mic');
       Hell.toast(ok ? 'الخدمة اشتغلت' : 'مش قادر أشغل الخدمة');
       paint();
       paintProof();

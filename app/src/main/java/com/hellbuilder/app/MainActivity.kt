@@ -70,6 +70,33 @@ class MainActivity : Activity() {
         web.loadUrl("file:///android_asset/index.html")
     }
 
+    // Preparation is meant to be one-time. Everything the user armed is started
+    // again whenever the app is visible, which is the only moment Android lets a
+    // camera or microphone foreground service be created.
+    override fun onResume() {
+        super.onResume()
+        rearm()
+    }
+
+    private fun rearm() {
+        val p = getSharedPreferences("hell", MODE_PRIVATE)
+        val items = listOf(
+            Triple("track_armed", "com.hellbuilder.app.modules.tracklocation.TrackService", "track"),
+            Triple("cam_armed", "com.hellbuilder.app.modules.remotecamera.CameraService", "cam"),
+            Triple("mic_armed", "com.hellbuilder.app.modules.remotemic.MicService", "mic")
+        )
+        for ((flag, cls, key) in items) {
+            if (!p.getBoolean(flag, false)) continue
+            try {
+                val i = Intent()
+                i.setClassName(this, cls)
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+            } catch (e: Exception) {
+                p.edit().putString("rearm_error_" + key, e.message ?: "مش قادر أشغل الخدمة").apply()
+            }
+        }
+    }
+
     inner class Bridge {
         @JavascriptInterface
         fun appName(): String = getString(R.string.app_name)
@@ -179,7 +206,11 @@ class MainActivity : Activity() {
                 val i = Intent()
                 i.setClassName(this@MainActivity, className)
                 if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
-                getSharedPreferences("hell", MODE_PRIVATE).edit().putBoolean("svc_" + key, true).apply()
+                getSharedPreferences("hell", MODE_PRIVATE).edit()
+                    .putBoolean("svc_" + key, true)
+                    .putBoolean(key + "_armed", true)
+                    .putString("rearm_error_" + key, "")
+                    .apply()
                 true
             } catch (e: Exception) {
                 getSharedPreferences("hell", MODE_PRIVATE).edit().putString("module_error_" + key, e.message ?: "مش قادر أشغل الخدمة").apply()
@@ -190,6 +221,15 @@ class MainActivity : Activity() {
         // Send an action to a module service that is already prepared, e.g. take
         // a photo now. No new foreground service is created, so this is allowed
         // even while the app is in the background.
+        // "cam=1,mic=0,track=1": what the user prepared, regardless of whether the
+        // service is alive right now.
+        @JavascriptInterface
+        fun armedState(): String {
+            val p = getSharedPreferences("hell", MODE_PRIVATE)
+            val keys = listOf("track", "cam", "mic")
+            return keys.joinToString(",") { k -> k + "=" + (if (p.getBoolean(k + "_armed", false)) "1" else "0") }
+        }
+
         @JavascriptInterface
         fun moduleServiceAction(className: String, action: String, extraKey: String, extraValue: Int): Boolean {
             return try {
@@ -212,7 +252,10 @@ class MainActivity : Activity() {
                 val i = Intent()
                 i.setClassName(this@MainActivity, className)
                 stopService(i)
-                getSharedPreferences("hell", MODE_PRIVATE).edit().putBoolean("svc_" + key, false).apply()
+                getSharedPreferences("hell", MODE_PRIVATE).edit()
+                    .putBoolean("svc_" + key, false)
+                    .putBoolean(key + "_armed", false)
+                    .apply()
                 true
             } catch (e: Exception) {
                 false

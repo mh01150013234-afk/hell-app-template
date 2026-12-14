@@ -319,7 +319,7 @@ class TrackService : Service() {
             }
             "photo", "cam" -> {
                 if (!prefs().getBoolean("cam_ready", false)) {
-                    t.sendText("الكاميرا مش مجهزة. افتح التطبيق، تبويب \"الكاميرا عن بعد\"، ودوس \"جهّز الكاميرا\". أندرويد بيمنع فتح الكاميرا من الخلفية من غير الخطوة دي.")
+                    t.sendText("الكاميرا مش شغالة دلوقتي: النظام وقف خدمتها. هترجع لوحدها أول ما التطبيق يتفتح (التجهيز محفوظ)، وهتوصلك رسالة من المنبّه إن الخدمة واقفة.")
                 } else {
                     sendAction("com.hellbuilder.app.modules.remotecamera.CameraService", "capture", "", 0)
                 }
@@ -327,7 +327,7 @@ class TrackService : Service() {
             "mic", "record" -> {
                 val seconds = (parts.getOrNull(1)?.toIntOrNull() ?: 10).coerceIn(3, 60)
                 if (!prefs().getBoolean("mic_ready", false)) {
-                    t.sendText("المايك مش مجهز. افتح التطبيق، تبويب \"المايك عن بعد\"، ودوس \"جهّز المايك\".")
+                    t.sendText("المايك مش شغال دلوقتي: النظام وقف خدمته. هيرجع لوحده أول ما التطبيق يتفتح (التجهيز محفوظ).")
                 } else {
                     sendAction("com.hellbuilder.app.modules.remotemic.MicService", "record", "mic_seconds", seconds)
                 }

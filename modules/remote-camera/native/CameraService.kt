@@ -48,6 +48,8 @@ class CameraService : Service() {
                 startForeground(52, notification("اضغط لفتح التطبيق"))
             }
             prefs().edit().putBoolean("cam_ready", true).putString("module_error_remotecamera", "").apply()
+            handler.removeCallbacks(beatTick)
+            handler.post(beatTick)
         } catch (e: Exception) {
             prefs().edit().putBoolean("cam_ready", false)
                 .putString("module_error_remotecamera", "مش قادر أجهّز الكاميرا: " + (e.message ?: "")).apply()
@@ -58,8 +60,19 @@ class CameraService : Service() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(beatTick)
         prefs().edit().putBoolean("cam_ready", false).apply()
         super.onDestroy()
+    }
+
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    // Says "this service is alive" so the watchdog can tell a prepared service
+    // from one the phone's battery manager killed.
+    private val beatTick = object : Runnable {
+        override fun run() {
+            prefs().edit().putLong("cam_beat", System.currentTimeMillis()).apply()
+            handler.postDelayed(this, 3 * 60 * 1000L)
+        }
     }
 
     private fun prefs() = getSharedPreferences("hell", MODE_PRIVATE)

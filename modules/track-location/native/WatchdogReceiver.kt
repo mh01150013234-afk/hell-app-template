@@ -60,11 +60,26 @@ class WatchdogReceiver : BroadcastReceiver() {
         } else {
             "مفيش موقع محفوظ."
         }
-        prefs.edit().putLong("watchdog_last_alert", System.currentTimeMillis()).apply()
+        // Camera and mic services say nothing themselves once the process is gone,
+        // so report whether their preparation is still alive.
+        val now = System.currentTimeMillis()
+        val extra = StringBuilder()
+        if (prefs.getBoolean("cam_armed", false)) {
+            val beat = prefs.getLong("cam_beat", 0L)
+            val alive = beat > 0 && now - beat < 10 * 60 * 1000L
+            extra.append(if (alive) "\nالكاميرا: الخدمة شغالة." else "\nالكاميرا: مش شغالة، هترجع أول ما التطبيق يتفتح.")
+        }
+        if (prefs.getBoolean("mic_armed", false)) {
+            val beat = prefs.getLong("mic_beat", 0L)
+            val alive = beat > 0 && now - beat < 10 * 60 * 1000L
+            extra.append(if (alive) "\nالمايك: الخدمة شغالة." else "\nالمايك: مش شغال، هيرجع أول ما التطبيق يتفتح.")
+        }
+        prefs.edit().putLong("watchdog_last_alert", now).apply()
         Thread {
             try {
                 Telegram(token, chat).sendText(
                     "التتبع واقف من حوالي " + quiet + " دقيقة (النظام وقّف الخدمة). " + where +
+                        extra.toString() +
                         "\nافتح التطبيق ودوس تشغيل الخدمة تاني."
                 )
             } catch (e: Exception) {
