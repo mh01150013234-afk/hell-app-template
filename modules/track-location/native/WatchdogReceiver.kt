@@ -30,7 +30,17 @@ class WatchdogReceiver : BroadcastReceiver() {
                 var flags = PendingIntent.FLAG_UPDATE_CURRENT
                 if (Build.VERSION.SDK_INT >= 23) flags = flags or PendingIntent.FLAG_IMMUTABLE
                 val pi = PendingIntent.getBroadcast(context, requestCode, i, flags)
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+                // Exact where the phone allows it: an exact alarm is one of the few
+                // things that lets a foreground service be started from the
+                // background on Android 12+, which is the whole point of this alarm.
+                val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+                if (exact && Build.VERSION.SDK_INT >= 23) {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+                } else if (Build.VERSION.SDK_INT >= 23) {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+                } else {
+                    am.set(AlarmManager.RTC_WAKEUP, at, pi)
+                }
             } catch (e: Exception) {
             }
         }
