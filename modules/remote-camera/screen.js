@@ -41,7 +41,6 @@ Hell.registerModule({
     ask.onclick = function () { N.ask('camera'); };
     var test = Hell.el('button', 'btn', 'صور وابعت دلوقتي');
     test.onclick = function () {
-      if (!N.sendTest('بصور...')) { Hell.toast('مفيش بوت متظبط'); return; }
       var ok = N.startModuleService('com.hellbuilder.app.modules.remotecamera.CameraService', 'cam');
       Hell.toast(ok ? 'بيصور' : 'مش قادر أشغل الكاميرا');
     };

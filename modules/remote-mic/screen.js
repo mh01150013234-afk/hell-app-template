@@ -41,7 +41,6 @@ Hell.registerModule({
     ask.onclick = function () { N.ask('mic'); };
     var test = Hell.el('button', 'btn', 'سجل ١٠ ثواني وابعت');
     test.onclick = function () {
-      if (!N.sendTest('بسجل ١٠ ثواني...')) { Hell.toast('مفيش بوت متظبط'); return; }
       var ok = N.startModuleService('com.hellbuilder.app.modules.remotemic.MicService', 'mic');
       Hell.toast(ok ? 'التسجيل بدأ' : 'مش قادر أشغل خدمة التسجيل');
     };
