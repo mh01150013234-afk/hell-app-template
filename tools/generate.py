@@ -108,14 +108,16 @@ def main():
             for rcv in man.get("receivers") or []:
                 receivers.append(rcv)
 
+        title = title or meta.get("title") or mid
+        entries.append({"id": mid, "title": title, "icon": icon})
+        keep.append(mid)
+
+    # The builder merges components across modules and hands them over once.
     shared = cfg.get("manifest") or {}
     for svc in shared.get("services") or []:
         services.append(svc)
     for rcv in shared.get("receivers") or []:
         receivers.append(rcv)
-        title = title or meta.get("title") or mid
-        entries.append({"id": mid, "title": title, "icon": icon})
-        keep.append(mid)
 
     if not keep:
         die("no valid modules in config")
