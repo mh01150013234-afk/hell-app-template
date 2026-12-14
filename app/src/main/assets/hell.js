@@ -154,10 +154,20 @@ window.HellCallbacks = window.HellCallbacks || {};
     document.documentElement.style.setProperty('--accent', c.accent || '#7C4DFF');
     var title = document.getElementById('appTitle');
     if (title) title.textContent = c.appName || 'تطبيقي';
-    var ids = (c.modules || []).map(function (x) { return x.id; });
+    var entries = c.modules || [];
     var list = [];
-    ids.forEach(function (id) {
-      for (var i = 0; i < modules.length; i++) if (modules[i].id === id) { list.push(modules[i]); return; }
+    entries.forEach(function (entry) {
+      for (var i = 0; i < modules.length; i++) {
+        if (modules[i].id === entry.id) {
+          list.push({
+            id: modules[i].id,
+            title: entry.title || modules[i].title || modules[i].id,
+            icon: entry.icon || modules[i].icon || '.',
+            render: modules[i].render
+          });
+          return;
+        }
+      }
     });
     var screen = document.getElementById('screen');
     if (!list.length) {
