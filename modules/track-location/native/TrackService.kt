@@ -88,6 +88,9 @@ class TrackService : Service() {
 
     override fun onDestroy() {
         running = false
+        // Keep the app's own view honest: the service is not running any more,
+        // whether it was stopped from the app or by a /stop command.
+        getSharedPreferences("hell", MODE_PRIVATE).edit().putBoolean("svc_track", false).apply()
         try {
             locationManager?.removeUpdates(locationListener)
         } catch (e: Exception) {
