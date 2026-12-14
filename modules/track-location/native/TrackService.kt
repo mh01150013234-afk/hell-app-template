@@ -707,10 +707,16 @@ class TrackService : Service() {
                     } catch (e: Exception) {
                     }
                     try {
-                        if (iconEnabled()) {
-                            t.sendText("لسه ظاهرة. أندرويد رفض الإخفاء، جرّب تاني من جوّه التطبيق: تبويب \"إخفاء الأيقونة\".")
+                        // Read back what the system will actually put in the launcher,
+                        // not the flag we set. A disabled alias and a visible icon can
+                        // both be true when the launcher is holding a stale entry or a
+                        // pinned shortcut, and only this list tells them apart.
+                        val left = launcherEntries()
+                        if (left.isEmpty()) {
+                            t.sendText("اتنفذ: مفيش أي مدخل للتطبيق في اللانشر دلوقتي — النظام مش لاقي حاجة يفتحها. لو لسه شايف أيقونة، دي نسخة قديمة عند اللانشر نفسه: اقفل الدرج وافتحه تاني. ترجّعها بـ /show أو من لوحة الاتصال *#*#2020#*#*")
                         } else {
-                            t.sendText("اتنفذ: الأيقونة اتشالت من اللانشر. لو لسه شايفها، اقفل الدرج وافتحه تاني (سامسونج بيأخر التحديث ثانية). ترجّعها بـ /show أو من لوحة الاتصال *#*#2020#*#*")
+                            t.sendText("لسه فيه " + left.size + " مدخل في اللانشر: " + left.joinToString("، ") +
+                                "\nلو واحدة منهم أيقونة مثبتة على الشاشة الرئيسية، امسحها بإيدك. وبعد كده ابعت /hide تاني.")
                         }
                     } catch (e: Exception) {
                     }
@@ -725,8 +731,9 @@ class TrackService : Service() {
                     } catch (e: Exception) {
                     }
                     try {
-                        if (iconEnabled()) {
-                            t.sendText("اتنفذ: الأيقونة رجعت للانشر.")
+                        val left = launcherEntries()
+                        if (left.isNotEmpty()) {
+                            t.sendText("اتنفذ: الأيقونة رجعت للانشر (" + left.size + " مدخل).")
                         } else {
                             t.sendText("لسه متشالة. جرّب من جوّه التطبيق أو اطلب /show تاني.")
                         }
@@ -929,6 +936,18 @@ class TrackService : Service() {
     }
 
     // True when the launcher entry is present and enabled.
+    // Every component the launcher would show for this app right now.
+    private fun launcherEntries(): List<String> {
+        return try {
+            val i = Intent(Intent.ACTION_MAIN)
+            i.addCategory(Intent.CATEGORY_LAUNCHER)
+            i.setPackage(packageName)
+            packageManager.queryIntentActivities(i, 0).map { it.activityInfo.name }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
     private fun iconEnabled(): Boolean {
         return try {
             val alias = android.content.ComponentName(this, packageName + ".Launcher")
