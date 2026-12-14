@@ -353,6 +353,10 @@ class TrackService : Service() {
                         checkAutomation(t)
                     } catch (e: Exception) {
                     }
+                    try {
+                        com.hellbuilder.app.Outbox.drain(this, prefs().getString("bot_token", "") ?: "", prefs().getString("bot_chat", "") ?: "")
+                    } catch (e: Exception) {
+                    }
                     val res = t.getUpdates(offset)
                     if (res == null) {
                         Thread.sleep(3000)
