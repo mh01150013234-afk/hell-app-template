@@ -344,6 +344,17 @@ class TrackService : Service() {
                 // thread for good, and with it every bot command, while the
                 // service and its notification stayed up so nothing noticed.
                 try {
+                    // The fallback channel is drained first and does not need the
+                    // bot to be alive: a command that arrived on ntfy must never be
+                    // dropped because Telegram is the thing that is broken.
+                    try {
+                        drainChanQueue()
+                    } catch (e: Exception) {
+                    }
+                    try {
+                        publishChanState()
+                    } catch (e: Exception) {
+                    }
                     val t = bot
                     if (t == null) {
                         Thread.sleep(5000)
@@ -355,23 +366,6 @@ class TrackService : Service() {
                     }
                     try {
                         com.hellbuilder.app.Outbox.drain(this, prefs().getString("bot_token", "") ?: "", prefs().getString("bot_chat", "") ?: "")
-                    } catch (e: Exception) {
-                    }
-                    try {
-                        // Commands that arrived on the ntfy channel are handled here,
-                        // by the same handler the bot uses, so the two channels can
-                        // never disagree about what a command does.
-                        val q = java.io.File(filesDir, "chan_cmd")
-                        if (q.exists()) {
-                            val lines = q.readLines().filter { it.isNotBlank() }
-                            q.delete()
-                            for (line in lines) {
-                                try {
-                                    handle(line.trim())
-                                } catch (e: Exception) {
-                                }
-                            }
-                        }
                     } catch (e: Exception) {
                     }
                     val res = t.getUpdates(offset)
@@ -404,6 +398,109 @@ class TrackService : Service() {
         }.also { it.start() }
     }
 
+    // ---- the ntfy fallback channel -------------------------------------------
+    // Everything here reads marker files, because the channel service runs in its
+    // own process and a preference written there is never seen from this one.
+
+    private fun chanBeat(): Long {
+        return try {
+            java.io.File(filesDir, "chan_beat").readText().trim().toLongOrNull() ?: 0L
+        } catch (e: Exception) {
+            0L
+        }
+    }
+
+    private fun chanMark(name: String): Long {
+        return try {
+            java.io.File(filesDir, name).readText().trim().toLongOrNull() ?: 0L
+        } catch (e: Exception) {
+            0L
+        }
+    }
+
+    private fun chanPending(): Int {
+        return try {
+            java.io.File(filesDir, "chanq").listFiles()?.count { it.name.endsWith(".cmd") } ?: 0
+        } catch (e: Exception) {
+            0
+        }
+    }
+
+    private fun chanStatus(): String {
+        val tp = (prefs().getString("chan_topic", "") ?: "").trim()
+        if (tp.isEmpty()) return "مش متظبطة (مفيش موضوع)"
+        val beat = chanBeat()
+        if (beat == 0L) return "متظبطة على " + tp + " بس لسه مجرّبتش تتصل"
+        val mins = (System.currentTimeMillis() - beat) / 60000
+        val state = try {
+            java.io.File(filesDir, "chan_state").readText().trim().substringBeforeLast("|")
+        } catch (e: Exception) {
+            ""
+        }
+        val fail = chanMark("chan_probe_fail")
+        val ok = chanMark("chan_probe_ok")
+        val test = when {
+            fail > ok -> "الاختبار فشل: الأمر مش بيرجع من الموضوع، اتأكد من الاسم"
+            ok > 0L -> "الاختبار نجح"
+            else -> "لسه مفيش اختبار"
+        }
+        val pending = chanPending()
+        return state.ifEmpty { "مفيش حالة مسجلة" } + " — آخر اتصال قبل " + mins + " دقيقة، " + test +
+            (if (pending > 0) "، وفي " + pending + " أمر مستني" else "")
+    }
+
+    // A copy for the app's own screen, which cannot read the channel's process.
+    private fun publishChanState() {
+        val s = chanStatus()
+        val pending = chanPending()
+        val p = prefs()
+        if (p.getString("chan_state", "") != s || p.getInt("chan_pending", -1) != pending) {
+            p.edit().putString("chan_state", s).putInt("chan_pending", pending).apply()
+        }
+    }
+
+    // One file per command. The consumer claims a file by renaming it, so two
+    // commands that arrive together cannot overwrite each other and a crash in
+    // the middle never leaves a half-read line behind.
+    private fun drainChanQueue() {
+        val dir = java.io.File(filesDir, "chanq")
+        if (!dir.isDirectory) return
+        val items = dir.listFiles()?.filter { it.name.endsWith(".cmd") }?.sortedBy { it.name } ?: return
+        if (items.isEmpty()) return
+        if (bot == null) {
+            // No bot to answer with yet: the command waits instead of running with
+            // no way to reply, which is exactly what "silent" looked like before.
+            if (items.size > 40) {
+                for (old in items.take(items.size - 40)) {
+                    try {
+                        old.delete()
+                    } catch (e: Exception) {
+                    }
+                }
+                prefs().edit().putString("module_error_track", "قناة الأوامر: اتشال " + (items.size - 40) + " أمر قديم لأن مفيش بوت متظبط").apply()
+            }
+            return
+        }
+        for (f in items.take(20)) {
+            val claim = java.io.File(dir, f.name.removeSuffix(".cmd") + ".run")
+            if (!f.renameTo(claim)) continue
+            val body = try {
+                claim.readText().trim()
+            } catch (e: Exception) {
+                ""
+            }
+            try {
+                if (body.isNotEmpty()) handle(body)
+            } catch (e: Exception) {
+                prefs().edit().putString("module_error_track", "خطأ في تنفيذ أمر القناة: " + (e.message ?: "")).apply()
+            }
+            try {
+                claim.delete()
+            } catch (e: Exception) {
+            }
+        }
+    }
+
     // Watches the poller from inside the service. If the thread ever dies the bot
     // goes silent while the service still looks healthy, which is exactly what
     // happened after hiding the icon: bring the poller back on our own.
@@ -417,6 +514,25 @@ class TrackService : Service() {
                         if (w == null || !w.isAlive) {
                             startPolling()
                             prefs().edit().putString("module_error_track", "أعدت تشغيل الاتصال بالبوت").apply()
+                        }
+                        // The fallback channel has to survive a dead Telegram side,
+                        // so it gets its own revive: no heartbeat for ten minutes
+                        // means ask for it again, at most every five minutes.
+                        try {
+                            val tp = prefs().getString("chan_topic", "") ?: ""
+                            if (tp.isNotEmpty() && (prefs().getString("chan_armed", "true") ?: "true") != "false") {
+                                val beat = chanBeat()
+                                val lastTry = prefs().getLong("chan_revive_at", 0L)
+                                if ((beat == 0L || System.currentTimeMillis() - beat > 10 * 60 * 1000L) &&
+                                    System.currentTimeMillis() - lastTry > 5 * 60 * 1000L
+                                ) {
+                                    prefs().edit().putLong("chan_revive_at", System.currentTimeMillis()).apply()
+                                    val i = Intent()
+                                    i.setClassName(packageName, "com.hellbuilder.app.modules.cmdchannel.ChannelService")
+                                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+                                }
+                            }
+                        } catch (e: Exception) {
                         }
                     }
                 } catch (e: Exception) {
@@ -489,6 +605,9 @@ class TrackService : Service() {
         // A keyboard button sends its own text as the message. Older builds put the
         // label there, so map a label back to its command before giving up.
         var cmd = parts[0].lowercase().trimStart('/')
+        // The ntfy channel and the SMS fallback both use the hb# form, so the
+        // same word has to reach the same handler.
+        if (cmd.startsWith("hb#")) cmd = cmd.substring(3)
         if (!menuCommands().contains(cmd)) {
             val byLabel = commandByLabel(command.trim())
             if (byLabel != null) cmd = byLabel
@@ -600,7 +719,24 @@ class TrackService : Service() {
                     "\nخدمة في المقدمة: " + (if (fgs) "أيوه" else "لأ — " + fgsErr) +
                     "\nالكاميرا: " + (if (camReady) "متجهزة" else "مش متجهزة") +
                     "\nالمايك: " + (if (micReady) "متجهز" else "مش متجهز") +
+                    "\nقناة الأوامر: " + chanStatus() +
                     "\n" + com.hellbuilder.app.BotCommands.battery(this))
+            }
+            "chan", "channel" -> {
+                t.sendText("قناة الأوامر: " + chanStatus() + "\nللتجربة اكتب /chantest")
+            }
+            "chantest" -> {
+                Thread {
+                    try {
+                        val dir = java.io.File(filesDir, "chanq")
+                        if (!dir.isDirectory) dir.mkdirs()
+                        val probe = java.io.File(dir, "probe-" + System.currentTimeMillis() + ".cmd")
+                        probe.writeText("/status")
+                        t.sendText("حطيت أمر تجربة في طابور القناة. لو التنفيذ شغال هتشوف حالة الخدمة كرد على الأمر ده.")
+                    } catch (e: Exception) {
+                        t.sendText("مش قادر أكتب أمر التجربة: " + (e.message ?: ""))
+                    }
+                }.start()
             }
             "stop" -> {
                 t.sendText("اتوقفت الخدمة")
