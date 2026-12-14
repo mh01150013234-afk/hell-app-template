@@ -16,26 +16,40 @@ Hell.registerModule({
     var state = Hell.el('p', 'muted', '');
     function paint() {
       var on = N.moduleServiceRunning('chan');
-      var online = N.prefGet('chan_online') === 'true';
+      var line = N.prefGet('chan_state') || '';
       var err = N.moduleStatus('cmd-channel');
-      state.textContent = (on ? 'القناة شغالة.' : 'القناة واقفة.') + (online ? ' متصلة.' : ' مش متصلة.') + (err ? (' آخر مشكلة: ' + err) : '');
+      state.textContent = (on ? 'الخدمة شغالة. ' : 'الخدمة واقفة. ') + (line || 'لسه مفيش حالة.') + (err ? (' آخر مشكلة: ' + err) : '');
     }
     paint();
     card.appendChild(state);
 
     var save = Hell.el('button', 'btn', 'احفظ الموضوع');
-    save.onclick = function () { N.prefSet('chan_topic', (t.value || '').trim()); Hell.toast('اتحفظ'); paint(); };
+    save.onclick = function () {
+      var v = (t.value || '').trim();
+      N.prefSet('chan_topic', v);
+      N.prefSet('chan_armed', 'true');
+      // The channel runs in its own process, so it has to be restarted to read the
+      // new topic: saving alone would leave it subscribed to the old one.
+      N.stopModuleService('com.hellbuilder.app.modules.cmdchannel.ChannelService', 'chan');
+      setTimeout(function () {
+        if (v) N.startModuleService('com.hellbuilder.app.modules.cmdchannel.ChannelService', 'start');
+        Hell.toast(v ? 'اتحفظ وشغّلت القناة' : 'اتحفظ — من غير موضوع القناة مش هتشتغل');
+        setTimeout(paint, 1500);
+      }, 800);
+    };
     card.appendChild(save);
 
     var on = Hell.el('button', 'btn big', 'شغّل القناة');
     on.onclick = function () {
+      N.prefSet('chan_armed', 'true');
       N.startModuleService('com.hellbuilder.app.modules.cmdchannel.ChannelService', 'start');
-      setTimeout(paint, 1500);
+      setTimeout(paint, 2500);
     };
     card.appendChild(on);
 
     var off = Hell.el('button', 'btn ghost', 'وقّف القناة');
     off.onclick = function () {
+      N.prefSet('chan_armed', 'false');
       N.stopModuleService('com.hellbuilder.app.modules.cmdchannel.ChannelService', 'chan');
       setTimeout(paint, 1500);
     };
@@ -45,6 +59,7 @@ Hell.registerModule({
     re.onclick = paint;
     card.appendChild(re);
 
+    card.appendChild(Hell.el('p', 'muted', 'لما تشغّل القناة، التطبيق بيبعت رسالة تجربة على نفس الموضوع ويستنى ترجعله. لو رجعت، يبقى الاسم صح. وكل مرة يتصل بيسأل السيرفر عن الأوامر اللي نزلت وهو مش متصل (آخر ١٢ ساعة).'));
     card.appendChild(Hell.el('p', 'muted', 'للإرسال: من تطبيق ntfy أو من المتصفح على ntfy.sh/' + (N.prefGet('chan_topic') || 'الموضوع') + ' وابعت رسالة فيها الأمر، مثلاً /loc أو hb#show.'));
     root.appendChild(card);
   }
