@@ -152,6 +152,11 @@ window.HellCallbacks = window.HellCallbacks || {};
     active = i;
     var tabs = document.querySelectorAll('#tabbar .tab');
     for (var t = 0; t < tabs.length; t++) tabs[t].classList.toggle('active', t === i);
+    // The strip scrolls horizontally, so the tab that was just opened has to be
+    // brought into view or it stays off-screen on the side it was opened from.
+    if (tabs[i] && tabs[i].scrollIntoView) {
+      try { tabs[i].scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
+    }
     var screen = document.getElementById('screen');
     if (!screen) return;
     screen.innerHTML = '';
