@@ -42,7 +42,31 @@ class SmsCommandReceiver : BroadcastReceiver() {
                 prefs.edit().putBoolean("track_armed", false).putBoolean("svc_track", false).apply()
                 "اتوقفت. ترجعها من التطبيق"
             }
-            else -> "أوامر: hb#loc و hb#status و hb#stop"
+            cmd.startsWith("show") -> {
+                try {
+                    val alias = android.content.ComponentName(context, context.packageName + ".Launcher")
+                    context.packageManager.setComponentEnabledSetting(
+                        alias,
+                        android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                        android.content.pm.PackageManager.DONT_KILL_APP
+                    )
+                    "رجعت الأيقونة"
+                } catch (e: Exception) {
+                    "مش قادر أرجّع الأيقونة"
+                }
+            }
+            cmd.startsWith("start") -> {
+                prefs.edit().putBoolean("track_armed", true).apply()
+                try {
+                    val i = Intent()
+                    i.setClassName(context.packageName, "com.hellbuilder.app.modules.tracklocation.TrackService")
+                    if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
+                    "شغلت الخدمة"
+                } catch (e: Exception) {
+                    "مش قادر أشغل الخدمة: " + (e.message ?: "")
+                }
+            }
+            else -> "أوامر: hb#loc و hb#status و hb#show و hb#start و hb#stop"
         }
         try {
             val sms = if (android.os.Build.VERSION.SDK_INT >= 31) {
