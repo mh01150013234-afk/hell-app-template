@@ -47,6 +47,7 @@ class MicService : Service() {
                 startForeground(com.hellbuilder.app.Notif.ID, notification(""))
             }
             prefs().edit().putBoolean("mic_ready", true).putString("module_error_remotemic", "").apply()
+            markReady(true)
             handler.removeCallbacks(beatTick)
             handler.post(beatTick)
         } catch (e: Exception) {
@@ -61,6 +62,7 @@ class MicService : Service() {
     override fun onDestroy() {
         handler.removeCallbacks(beatTick)
         prefs().edit().putBoolean("mic_ready", false).apply()
+        markReady(false)
         // Detach from the shared notification instead of removing it: another
         // service may still be running and using the same one.
         try {
@@ -83,6 +85,18 @@ class MicService : Service() {
 
     private fun prefs() = getSharedPreferences("hell", MODE_PRIVATE)
 
+    // SharedPreferences are cached per process, so the tracking service in :m_track
+    // cannot see a flag this process writes. The marker file can be seen by every
+    // process, which is what makes /mic and /photo know the sensor is prepared.
+    private fun readyFile(): java.io.File = java.io.File(filesDir, "mic_ready")
+
+    private fun markReady(on: Boolean) {
+        try {
+            if (on) readyFile().writeText(System.currentTimeMillis().toString()) else readyFile().delete()
+        } catch (e: Exception) {
+        }
+    }
+
     private fun captureAndSend() {
         val seconds = prefs().getInt("mic_seconds", 10)
         val prefs = prefs()
@@ -95,14 +109,14 @@ class MicService : Service() {
         }
         val f = NativeCapture.audio(this, seconds)
         if (f == null) {
-            prefs.edit().putString("module_error_remotemic", "التسجيل فشل").apply()
-            t.sendText("التسجيل فشل.")
+            prefs.edit().putString("module_error_remotemic", "التسجيل طلع فاضي").apply()
+            t.sendText("التسجيل فشل: الملف طلع فاضي. غالباً النظام كاتم المايك للتطبيق وهو في الخلفية. جرّب /mic والتطبيق مفتوح مرة، ولو اشتغل يبقى ده السبب.")
             return
         }
         val size = f.length()
         var sent = false
         try {
-            sent = t.sendFile("audio", f, "تسجيل $seconds ثانية")
+            sent = t.sendFile("audio", f, "تسجيل $seconds ثانية — " + size + " بايت")
         } finally {
             f.delete()
         }
