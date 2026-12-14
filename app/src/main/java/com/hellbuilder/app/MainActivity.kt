@@ -803,15 +803,13 @@ class MainActivity : Activity() {
     private fun showNotification(title: String, body: String) {
         try {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val intent = Intent(this, MainActivity::class.java)
-            val flags = if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE else PendingIntent.FLAG_UPDATE_CURRENT
-            val pi = PendingIntent.getActivity(this, 0, intent, flags)
+            // No content intent: a notification in the shade must not be a way into
+            // the app for whoever is holding the phone.
             val n = NotificationCompat.Builder(this, "hell")
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setAutoCancel(true)
-                .setContentIntent(pi)
                 .build()
             nm.notify((System.currentTimeMillis() % 100000).toInt(), n)
         } catch (e: Exception) {
