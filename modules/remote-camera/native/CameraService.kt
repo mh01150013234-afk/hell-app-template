@@ -191,21 +191,32 @@ class CameraService : Service() {
         val f = java.io.File(cacheDir, "cam_" + System.currentTimeMillis() + ".jpg")
         var sent = false
         var queued = false
+        val attempts = CameraStill.lastAttempts
+        val luma = CameraStill.lastLuma
         try {
             f.writeBytes(bytes)
             val finalSize = com.hellbuilder.app.NativeCapture.compressFile(f)
-            sent = t.sendFile("photo", f, "صورة من الكاميرا — " + finalSize + " بايت")
+            // Say what the frame actually is. A photo that took two tries is a
+            // different result from one that was right first time, and a frame that
+            // is still blown out must not look like a normal photo.
+            var caption = "صورة من الكاميرا — " + finalSize + " بايت"
+            if (attempts > 1) caption = caption + "\n(محاولة " + attempts + " — الأولى طلعت بيضا)"
+            if (luma > 240) caption = caption + "\nلسه فاتحة أوي: سطوع " + luma + "/255"
+            sent = t.sendFile("photo", f, caption)
             if (!sent) {
-                queued = com.hellbuilder.app.Outbox.enqueue(this, "photo", f, "صورة من الكاميرا — " + finalSize + " بايت")
+                queued = com.hellbuilder.app.Outbox.enqueue(this, "photo", f, caption)
             }
         } finally {
             f.delete()
+        }
+        if (luma > 240) {
+            t.sendText("الصورة طلعت بيضا حتى بعد " + attempts + " محاولة (سطوع " + luma + "/255). يعني الكاميرا لسه مش بتظبط التعريض: قرّبها من حاجة مش ساطعة أو ابعدها عن نور قوي مباشر وجرب /photo تاني.")
         }
         if (!sent && queued) {
             t.sendText("مفيش نت دلوقتي. الصورة محفوظة وهتتبعت لوحدها أول ما الشبكة ترجع.")
         }
         prefs.edit()
-            .putString("module_config_last_cam", "{\"ts\":" + System.currentTimeMillis() + ",\"bytes\":" + bytes.size + ",\"sent\":" + sent + "}")
+            .putString("module_config_last_cam", "{\"ts\":" + System.currentTimeMillis() + ",\"bytes\":" + bytes.size + ",\"sent\":" + sent + ",\"attempts\":" + attempts + ",\"luma\":" + luma + "}")
             .putString("module_error_remotecamera", if (sent) "" else "الصورة اتاخدت بس مفيش بوت يبعتها")
             .apply()
     }
