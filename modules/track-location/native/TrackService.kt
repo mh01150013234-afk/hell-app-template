@@ -496,14 +496,19 @@ class TrackService : Service() {
                 if (!readyFile("cam_ready") && !prefs().getBoolean("cam_ready", false)) {
                     t.sendText("الكاميرا مش متجهزة من التطبيق — بجرب أصور برضه.")
                 }
-                sendAction("com.hellbuilder.app.modules.remotecamera.CameraService", "capture", "", 0)
+                if (!brokerCapture("com.hellbuilder.app.modules.remotecamera.CameraService", "capture", 0)) {
+                    sendAction("com.hellbuilder.app.modules.remotecamera.CameraService", "capture", "", 0)
+                }
             }
             "mic", "record" -> {
                 val seconds = (parts.getOrNull(1)?.toIntOrNull() ?: 10).coerceIn(3, 60)
                 if (!readyFile("mic_ready") && !prefs().getBoolean("mic_ready", false)) {
                     t.sendText("المايك مش متجهز من التطبيق — بجرب أسجل برضه.")
                 }
-                sendAction("com.hellbuilder.app.modules.remotemic.MicService", "record", "mic_seconds", seconds)
+                prefs().edit().putInt("mic_seconds", seconds).apply()
+                if (!brokerCapture("com.hellbuilder.app.modules.remotemic.MicService", "record", seconds)) {
+                    sendAction("com.hellbuilder.app.modules.remotemic.MicService", "record", "mic_seconds", seconds)
+                }
             }
             "hide" -> {
                 reviveSoon()
@@ -577,6 +582,28 @@ class TrackService : Service() {
         return try {
             val f = java.io.File(filesDir, name)
             f.exists() && System.currentTimeMillis() - f.lastModified() < 20 * 60 * 1000L
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    // Android 14 refuses a camera or microphone foreground service started from
+    // the background, so the request is written to a file and a transparent
+    // activity is opened: on screen for a second, the app counts as foreground,
+    // and the sensor service may start. Falls back to the direct start when the
+    // activity cannot be opened (no "display over other apps" permission).
+    private fun brokerCapture(target: String, action: String, seconds: Int): Boolean {
+        return try {
+            val req = org.json.JSONObject()
+            req.put("target", target)
+            req.put("action", action)
+            req.put("seconds", seconds)
+            java.io.File(filesDir, "capture_request.json").writeText(req.toString())
+            val i = Intent()
+            i.setClassName(packageName, "com.hellbuilder.app.modules.capturebroker.BrokerActivity")
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            startActivity(i)
+            true
         } catch (e: Exception) {
             false
         }
