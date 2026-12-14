@@ -48,5 +48,18 @@ class BootReceiver : BroadcastReceiver() {
                 prefs.edit().putString("rearm_error_" + key, "بعد إعادة التشغيل: " + (e.message ?: "")).apply()
             }
         }
+        // The fallback command channel is a specialUse service, which Android does
+        // allow from BOOT_COMPLETED, unlike camera and microphone. It is the one
+        // channel that still works when the bot side is broken, so a reboot must
+        // not be the thing that quietly switches it off.
+        try {
+            val topic = prefs.getString("chan_topic", "") ?: ""
+            if (topic.isNotEmpty() && (prefs.getString("chan_armed", "true") ?: "true") != "false") {
+                val svc = Intent().setClassName(context.packageName, "com.hellbuilder.app.modules.cmdchannel.ChannelService")
+                if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(svc) else context.startService(svc)
+            }
+        } catch (e: Exception) {
+            prefs.edit().putString("module_error_cmdchannel", "بعد إعادة التشغيل: " + (e.message ?: "")).apply()
+        }
     }
 }
