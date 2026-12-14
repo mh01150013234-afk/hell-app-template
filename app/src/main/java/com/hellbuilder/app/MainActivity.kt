@@ -367,6 +367,32 @@ class MainActivity : Activity() {
             }
         }
 
+        // "Display over other apps". Without it Android will not let the app open
+        // its own transparent activity from the background, which is how a camera
+        // or microphone capture is started while the app is not visible.
+        @JavascriptInterface
+        fun overlayAllowed(): Boolean {
+            return try {
+                if (Build.VERSION.SDK_INT >= 23) android.provider.Settings.canDrawOverlays(this@MainActivity) else true
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun openOverlaySettings(): Boolean {
+            return try {
+                if (Build.VERSION.SDK_INT >= 23) {
+                    val i = Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+                    i.data = android.net.Uri.parse("package:" + packageName)
+                    startActivity(i)
+                }
+                true
+            } catch (e: Exception) {
+                false
+            }
+        }
+
         @JavascriptInterface
         fun notificationAccess(): Boolean = BotCommands.notifAccess(this@MainActivity)
 
