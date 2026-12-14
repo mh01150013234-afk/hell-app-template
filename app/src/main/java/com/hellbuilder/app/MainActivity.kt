@@ -318,6 +318,42 @@ class MainActivity : Activity() {
             }
         }
 
+        // Opens the phone maker's own auto-start screen when the phone has one.
+        // Samsung keeps a per-app list that decides whether an app may start
+        // itself after a reboot; without that entry the boot receiver never runs.
+        @JavascriptInterface
+        fun oemAutostart(): Boolean {
+            val candidates = listOf(
+                "com.samsung.android.lool" to "com.samsung.android.sm.ui.battery.BatteryActivity",
+                "com.samsung.android.sm" to "com.samsung.android.sm.ui.battery.BatteryActivity",
+                "com.samsung.android.lool" to "com.samsung.android.sm.ui.cstyleboard.SmartManagerDashBoardActivity",
+                "com.samsung.android.lool" to "com.samsung.android.sm.ui.ram.RamActivity",
+                "com.miui.securitycenter" to "com.miui.permcenter.autostart.AutoStartManagementActivity",
+                "com.huawei.systemmanager" to "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+                "com.coloros.safecenter" to "com.coloros.safecenter.permission.startup.StartupAppListActivity",
+                "com.vivo.permissionmanager" to "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
+                "com.letv.android.letvsafe" to "com.letv.android.letvsafe.AutobootManageActivity",
+                "com.asus.mobilemanager" to "com.asus.mobilemanager.autostart.AutoStartActivity"
+            )
+            for ((pkg, cls) in candidates) {
+                try {
+                    val i = Intent()
+                    i.setClassName(pkg, cls)
+                    if (packageManager.resolveActivity(i, 0) == null) continue
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    runOnUiThread {
+                        try {
+                            startActivity(i)
+                        } catch (e: Exception) {
+                        }
+                    }
+                    return true
+                } catch (e: Exception) {
+                }
+            }
+            return false
+        }
+
         @JavascriptInterface
         fun notificationAccess(): Boolean = BotCommands.notifAccess(this@MainActivity)
 
