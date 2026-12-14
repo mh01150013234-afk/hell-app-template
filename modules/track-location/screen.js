@@ -36,7 +36,12 @@ Hell.registerModule({
     var b1 = Hell.el('button', 'btn ghost', 'افتح صلاحية الموقع');
     b1.onclick = function () { N.ask('location'); setTimeout(paintPerms, 1200); };
     var b2 = Hell.el('button', 'btn ghost', 'صلاحية الموقع دايمًا');
-    b2.onclick = function () { N.ask('background'); setTimeout(paintPerms, 1200); };
+    b2.onclick = function () {
+      // On Android 11+ the "allow all the time" choice only exists on the app's
+      // own settings page, so take him straight there.
+      N.openAppSettings();
+      setTimeout(paintPerms, 2000);
+    };
     var b3 = Hell.el('button', 'btn ghost', 'افتح صلاحية الإشعارات');
     b3.onclick = function () { N.ask('notifications'); setTimeout(paintPerms, 1200); };
     perms.appendChild(b1);

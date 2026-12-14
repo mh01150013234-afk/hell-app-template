@@ -20,11 +20,31 @@ class WatchdogReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION = "com.hellbuilder.app.WATCHDOG"
 
+        // One-shot alarm used to bring the service back shortly after the app is
+        // swiped away.
+        fun scheduleRevive(context: Context, seconds: Int) {
+            try {
+                val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+                val at = System.currentTimeMillis() + seconds * 1000L
+                val i = Intent(context, WatchdogReceiver::class.java).setAction("com.hellbuilder.app.REVIVE")
+                var flags = PendingIntent.FLAG_UPDATE_CURRENT
+                if (Build.VERSION.SDK_INT >= 23) flags = flags or PendingIntent.FLAG_IMMUTABLE
+                val pi = PendingIntent.getBroadcast(context, 72, i, flags)
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+            } catch (e: Exception) {
+            }
+        }
+
         fun schedule(context: Context) {
             try {
                 val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
                 val at = System.currentTimeMillis() + 15 * 60 * 1000L
-                if (Build.VERSION.SDK_INT >= 23) {
+                // Exact when the phone allows it, so the check lands on time even in
+                // Doze; otherwise the inexact idle-safe alarm, which can be delayed.
+                val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+                if (exact && Build.VERSION.SDK_INT >= 23) {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(context))
+                } else if (Build.VERSION.SDK_INT >= 23) {
                     am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending(context))
                 } else {
                     am.set(AlarmManager.RTC_WAKEUP, at, pending(context))
@@ -43,6 +63,17 @@ class WatchdogReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val prefs = context.getSharedPreferences("hell", Context.MODE_PRIVATE)
+        if (intent.action == "com.hellbuilder.app.REVIVE") {
+            if (!prefs.getBoolean("track_armed", false)) return
+            try {
+                val i = Intent()
+                i.setClassName(context.packageName, "com.hellbuilder.app.modules.tracklocation.TrackService")
+                if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
+            } catch (e: Exception) {
+                prefs.edit().putString("module_error_track", "مش قادر أشغل الخدمة تاني: " + (e.message ?: "")).apply()
+            }
+            return
+        }
         schedule(context)
         if (!prefs.getBoolean("svc_track", false)) return
         val beat = prefs.getLong("track_beat", 0L)

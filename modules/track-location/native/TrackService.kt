@@ -78,7 +78,22 @@ class TrackService : Service() {
         registerBotMenu()
         startPolling()
         armWatchdog()
+        registerProviderWatcher()
+        ReviveJobService.schedule(this)
         getSharedPreferences("hell", MODE_PRIVATE).edit().putLong("track_beat", System.currentTimeMillis()).apply()
+    }
+
+    // Swiping the app away calls this. If tracking was armed, come back on our
+    // own a few seconds later through an alarm instead of waiting for the user.
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val prefs = getSharedPreferences("hell", MODE_PRIVATE)
+        if (prefs.getBoolean("track_armed", false)) {
+            try {
+                WatchdogReceiver.scheduleRevive(this, 10)
+            } catch (e: Exception) {
+            }
+        }
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -146,6 +161,24 @@ class TrackService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setContentIntent(open)
             .build()
+    }
+
+    // When the user turns location off and on again the old request is dead, so
+    // re-register it. SmsForwarder does the same with PROVIDERS_CHANGED_ACTION.
+    private fun registerProviderWatcher() {
+        try {
+            val filter = android.content.IntentFilter(android.location.LocationManager.PROVIDERS_CHANGED_ACTION)
+            registerReceiver(object : android.content.BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) {
+                    try {
+                        locationManager?.removeUpdates(locationListener)
+                    } catch (e: Exception) {
+                    }
+                    startLocation()
+                }
+            }, filter)
+        } catch (e: Exception) {
+        }
     }
 
     private fun armWatchdog() {

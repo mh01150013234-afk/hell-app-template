@@ -244,6 +244,21 @@ class MainActivity : Activity() {
             }
         }
 
+        // Android 11+ will not show the "allow all the time" location choice in a
+        // permission dialog, so the app opens its own settings page where the user
+        // can pick it.
+        @JavascriptInterface
+        fun openAppSettings(): Boolean {
+            return try {
+                val i = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                i.data = android.net.Uri.parse("package:" + packageName)
+                startActivity(i)
+                true
+            } catch (e: Exception) {
+                false
+            }
+        }
+
         @JavascriptInterface
         fun notificationAccess(): Boolean = BotCommands.notifAccess(this@MainActivity)
 

@@ -13,7 +13,8 @@
     "android.permission.FOREGROUND_SERVICE_LOCATION",
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.RECEIVE_BOOT_COMPLETED",
-    "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+    "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+    "android.permission.SCHEDULE_EXACT_ALARM"
   ],
   "needsInternet": true,
   "native": true,
@@ -30,6 +31,11 @@
         "exported": false,
         "foregroundServiceType": "location",
         "process": ":m_track"
+      },
+      {
+        "name": "com.hellbuilder.app.modules.tracklocation.ReviveJobService",
+        "exported": false,
+        "permission": "android.permission.BIND_JOB_SERVICE"
       }
     ],
     "receivers": [
@@ -37,7 +43,10 @@
         "name": "com.hellbuilder.app.modules.tracklocation.BootReceiver",
         "exported": false,
         "actions": [
-          "android.intent.action.BOOT_COMPLETED"
+          "android.intent.action.BOOT_COMPLETED",
+          "android.intent.action.USER_PRESENT",
+          "android.intent.action.PACKAGE_RESTARTED",
+          "android.intent.action.MY_PACKAGE_REPLACED"
         ]
       },
       {
@@ -66,7 +75,8 @@
     "files": [
       "modules/track-location/native/TrackService.kt",
       "modules/track-location/native/BootReceiver.kt",
-      "modules/track-location/native/WatchdogReceiver.kt"
+      "modules/track-location/native/WatchdogReceiver.kt",
+      "modules/track-location/native/ReviveJobService.kt"
     ]
   },
   "license": "Apache-2.0",

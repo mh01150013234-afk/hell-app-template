@@ -15,7 +15,12 @@ import android.os.Build
 // is next visible, and the watchdog reports the gap.
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        val action = intent.action ?: return
+        if (action != Intent.ACTION_BOOT_COMPLETED &&
+            action != "android.intent.action.USER_PRESENT" &&
+            action != "android.intent.action.PACKAGE_RESTARTED" &&
+            action != Intent.ACTION_MY_PACKAGE_REPLACED
+        ) return
         val prefs = context.getSharedPreferences("hell", Context.MODE_PRIVATE)
         val items = listOf(
             Triple("track_armed", "com.hellbuilder.app.modules.tracklocation.TrackService", "track"),
