@@ -10,6 +10,7 @@ import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
 import android.media.ImageReader
 import android.os.Handler
 import android.os.HandlerThread
@@ -157,7 +158,7 @@ object CameraStill {
                 setQuietly(preview, CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
                 setQuietly(preview, CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_OFF)
                 s.setRepeatingRequest(preview.build(), object : CameraCaptureSession.CaptureCallback() {
-                    override fun onCaptureCompleted(session: CameraCaptureSession, request: CaptureRequest, res: CaptureResult) {
+                    override fun onCaptureCompleted(session: CameraCaptureSession, request: CaptureRequest, res: TotalCaptureResult) {
                         val ae = res.get(CaptureResult.CONTROL_AE_STATE)
                         if (ae == null ||
                             ae == CaptureResult.CONTROL_AE_STATE_CONVERGED ||
