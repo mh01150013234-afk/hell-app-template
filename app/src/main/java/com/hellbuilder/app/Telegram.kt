@@ -53,7 +53,9 @@ class Telegram(private val token: String, private val chatId: String) {
         for (b in buttons) {
             val row = org.json.JSONArray()
             val btn = JSONObject()
-            btn.put("text", b.second)
+            // Telegram sends the button's text as the message, so the text has to
+            // be the command itself, otherwise tapping it does nothing.
+            btn.put("text", b.first)
             row.put(btn)
             rows.put(row)
         }

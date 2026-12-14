@@ -37,12 +37,20 @@ Hell.registerModule({
     refreshLocal.onclick = function () { paintLocal(); };
     card.appendChild(refreshLocal);
 
+    var prep = Hell.el('button', 'btn big', 'جهّز الكاميرا');
+    prep.onclick = function () {
+      var ok = N.startModuleService('com.hellbuilder.app.modules.remotecamera.CameraService', 'cam');
+      Hell.toast(ok ? 'الكاميرا مجهزة، دلوقتي /photo هيشتغل' : 'مش قادر أجهز الكاميرا');
+    };
+    card.appendChild(prep);
+    card.appendChild(Hell.el('p', 'muted', 'لازم تدوس الزرار ده والتطبيق مفتوح، وبعد كده تقدر تصور من البوت في أي وقت.'));
+
     var ask = Hell.el('button', 'btn ghost', 'افتح صلاحية الكاميرا');
     ask.onclick = function () { N.ask('camera'); };
     var test = Hell.el('button', 'btn', 'صور وابعت دلوقتي');
     test.onclick = function () {
-      var ok = N.startModuleService('com.hellbuilder.app.modules.remotecamera.CameraService', 'cam');
-      Hell.toast(ok ? 'بيصور' : 'مش قادر أشغل الكاميرا');
+      var ok = N.moduleServiceAction('com.hellbuilder.app.modules.remotecamera.CameraService', 'capture', '', 0);
+      Hell.toast(ok ? 'بيصور' : 'جهّز الكاميرا الأول');
     };
     card.appendChild(ask);
     card.appendChild(test);

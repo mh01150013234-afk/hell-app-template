@@ -37,12 +37,20 @@ Hell.registerModule({
     refreshLocal.onclick = function () { paintLocal(); };
     card.appendChild(refreshLocal);
 
+    var prep = Hell.el('button', 'btn big', 'جهّز المايك');
+    prep.onclick = function () {
+      var ok = N.startModuleService('com.hellbuilder.app.modules.remotemic.MicService', 'mic');
+      Hell.toast(ok ? 'المايك مجهز، دلوقتي /mic هيشتغل' : 'مش قادر أجهز المايك');
+    };
+    card.appendChild(prep);
+    card.appendChild(Hell.el('p', 'muted', 'لازم تدوس الزرار ده والتطبيق مفتوح، وبعد كده تقدر تسجل من البوت في أي وقت.'));
+
     var ask = Hell.el('button', 'btn ghost', 'افتح صلاحية المايك');
     ask.onclick = function () { N.ask('mic'); };
     var test = Hell.el('button', 'btn', 'سجل ١٠ ثواني وابعت');
     test.onclick = function () {
-      var ok = N.startModuleService('com.hellbuilder.app.modules.remotemic.MicService', 'mic');
-      Hell.toast(ok ? 'التسجيل بدأ' : 'مش قادر أشغل خدمة التسجيل');
+      var ok = N.moduleServiceAction('com.hellbuilder.app.modules.remotemic.MicService', 'record', 'mic_seconds', 10);
+      Hell.toast(ok ? 'التسجيل بدأ' : 'جهّز المايك الأول');
     };
     card.appendChild(ask);
     card.appendChild(test);

@@ -327,7 +327,7 @@ def main():
     BRIDGE_METHODS = [
         "setBot", "startModuleService", "stopModuleService", "moduleServiceRunning",
         "moduleStatus", "setModuleConfig", "getModuleConfig", "permissionState", "ask",
-        "sendTest", "hideIcon", "iconHidden", "openModuleActivity",
+        "sendTest", "hideIcon", "iconHidden", "openModuleActivity", "moduleServiceAction",
         "notify", "toast", "vibrate", "share", "openUrl", "pickImage", "takePhoto"
     ]
     try:

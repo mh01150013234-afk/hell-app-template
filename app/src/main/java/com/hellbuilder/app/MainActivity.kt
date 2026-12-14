@@ -187,6 +187,25 @@ class MainActivity : Activity() {
             }
         }
 
+        // Send an action to a module service that is already prepared, e.g. take
+        // a photo now. No new foreground service is created, so this is allowed
+        // even while the app is in the background.
+        @JavascriptInterface
+        fun moduleServiceAction(className: String, action: String, extraKey: String, extraValue: Int): Boolean {
+            return try {
+                val i = Intent()
+                i.setClassName(this@MainActivity, className)
+                i.action = action
+                if (extraKey.isNotEmpty()) {
+                    getSharedPreferences("hell", MODE_PRIVATE).edit().putInt(extraKey, extraValue).apply()
+                }
+                startService(i)
+                true
+            } catch (e: Exception) {
+                false
+            }
+        }
+
         @JavascriptInterface
         fun stopModuleService(className: String, key: String): Boolean {
             return try {

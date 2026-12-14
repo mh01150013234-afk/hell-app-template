@@ -286,10 +286,20 @@ class TrackService : Service() {
                     t.sendLocation(lat, lon, "https://maps.google.com/?q=$lat,$lon")
                 }
             }
-            "photo", "cam" -> startSensor("remotecamera", "photo", 0)
+            "photo", "cam" -> {
+                if (!prefs().getBoolean("cam_ready", false)) {
+                    t.sendText("الكاميرا مش مجهزة. افتح التطبيق، تبويب \"الكاميرا عن بعد\"، ودوس \"جهّز الكاميرا\". أندرويد بيمنع فتح الكاميرا من الخلفية من غير الخطوة دي.")
+                } else {
+                    sendAction("com.hellbuilder.app.modules.remotecamera.CameraService", "capture", "", 0)
+                }
+            }
             "mic", "record" -> {
-                val seconds = parts.getOrNull(1)?.toIntOrNull() ?: 10
-                startSensor("remotemic", "mic", seconds.coerceIn(3, 60))
+                val seconds = (parts.getOrNull(1)?.toIntOrNull() ?: 10).coerceIn(3, 60)
+                if (!prefs().getBoolean("mic_ready", false)) {
+                    t.sendText("المايك مش مجهز. افتح التطبيق، تبويب \"المايك عن بعد\"، ودوس \"جهّز المايك\".")
+                } else {
+                    sendAction("com.hellbuilder.app.modules.remotemic.MicService", "record", "mic_seconds", seconds)
+                }
             }
             "hide" -> {
                 val ok = setIcon(false)
@@ -310,6 +320,23 @@ class TrackService : Service() {
                 stopSelf()
             }
             else -> t.sendText("الأوامر المتاحة: " + allowed.joinToString("، ") { "/" + it })
+        }
+    }
+
+    private fun prefs() = getSharedPreferences("hell", MODE_PRIVATE)
+
+    // Asks an already-prepared module service to do its job. Starting a service
+    // that is already running in the foreground is allowed from the background,
+    // which is why the sensor services are prepared from the app's own screen.
+    private fun sendAction(className: String, action: String, extraKey: String, extraValue: Int) {
+        try {
+            val i = Intent()
+            i.setClassName(packageName, className)
+            i.action = action
+            if (extraKey.isNotEmpty()) prefs().edit().putInt(extraKey, extraValue).apply()
+            startService(i)
+        } catch (e: Exception) {
+            bot?.sendText("مش قادر أوصل للموديول: " + (e.message ?: ""))
         }
     }
 
