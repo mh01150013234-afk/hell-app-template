@@ -45,6 +45,7 @@ import java.util.concurrent.TimeUnit
 class TrackService : Service() {
 
     private var worker: Thread? = null
+    private var chanConsumer: Thread? = null
     @Volatile private var running = false
     private var bot: Telegram? = null
     private var offset = 0L
@@ -77,6 +78,7 @@ class TrackService : Service() {
         startLocation()
         registerBotMenu()
         startPolling()
+        startChanConsumer()
         startSupervisor()
         armWatchdog()
         registerProviderWatcher()
@@ -344,13 +346,6 @@ class TrackService : Service() {
                 // thread for good, and with it every bot command, while the
                 // service and its notification stayed up so nothing noticed.
                 try {
-                    // The fallback channel is drained first and does not need the
-                    // bot to be alive: a command that arrived on ntfy must never be
-                    // dropped because Telegram is the thing that is broken.
-                    try {
-                        drainChanQueue()
-                    } catch (e: Exception) {
-                    }
                     try {
                         publishChanState()
                     } catch (e: Exception) {
@@ -463,6 +458,10 @@ class TrackService : Service() {
     // commands that arrive together cannot overwrite each other and a crash in
     // the middle never leaves a half-read line behind.
     private fun drainChanQueue() {
+        try {
+            java.io.File(filesDir, "chan_consumer_beat").writeText(System.currentTimeMillis().toString())
+        } catch (e: Exception) {
+        }
         val dir = java.io.File(filesDir, "chanq")
         if (!dir.isDirectory) return
         val items = dir.listFiles()?.filter { it.name.endsWith(".cmd") }?.sortedBy { it.name } ?: return
@@ -484,6 +483,13 @@ class TrackService : Service() {
         for (f in items.take(20)) {
             val claim = java.io.File(dir, f.name.removeSuffix(".cmd") + ".run")
             if (!f.renameTo(claim)) continue
+            // Proof that the queue actually works, for /chantest to read back.
+            if (claim.name.startsWith("probe-")) {
+                try {
+                    java.io.File(filesDir, "chanq_consumed").writeText(System.currentTimeMillis().toString())
+                } catch (e: Exception) {
+                }
+            }
             val body = try {
                 claim.readText().trim()
             } catch (e: Exception) {
@@ -499,6 +505,27 @@ class TrackService : Service() {
             } catch (e: Exception) {
             }
         }
+    }
+
+    // The queue gets its own consumer on a two-second cadence. It used to be
+    // drained inside the bot poll loop, which sits in a 25-second long poll, so a
+    // queued command could wait half a minute and a test that promised a follow-up
+    // looked like it had done nothing at all.
+    private fun startChanConsumer() {
+        val existing = chanConsumer
+        if (existing != null && existing.isAlive) return
+        chanConsumer = Thread {
+            while (running) {
+                try {
+                    drainChanQueue()
+                } catch (e: Exception) {
+                }
+                try {
+                    Thread.sleep(2000)
+                } catch (e: Exception) {
+                }
+            }
+        }.also { it.start() }
     }
 
     // Watches the poller from inside the service. If the thread ever dies the bot
@@ -726,15 +753,36 @@ class TrackService : Service() {
                 t.sendText("قناة الأوامر: " + chanStatus() + "\nللتجربة اكتب /chantest")
             }
             "chantest" -> {
+                val started = System.currentTimeMillis()
                 Thread {
+                    var wrote = ""
                     try {
                         val dir = java.io.File(filesDir, "chanq")
                         if (!dir.isDirectory) dir.mkdirs()
-                        val probe = java.io.File(dir, "probe-" + System.currentTimeMillis() + ".cmd")
+                        val probe = java.io.File(dir, "probe-" + started + ".cmd")
                         probe.writeText("/status")
-                        t.sendText("حطيت أمر تجربة في طابور القناة. لو التنفيذ شغال هتشوف حالة الخدمة كرد على الأمر ده.")
                     } catch (e: Exception) {
-                        t.sendText("مش قادر أكتب أمر التجربة: " + (e.message ?: ""))
+                        wrote = e.message ?: "خطأ"
+                    }
+                    t.sendText("حطيت أمر تجربة في طابور الأوامر. هستنى ٣٠ ثانية وأقولك النتيجة، مش هسيبك من غير رد.")
+                    try {
+                        Thread.sleep(30000)
+                    } catch (e: Exception) {
+                    }
+                    val consumed = chanMark("chanq_consumed")
+                    val beat = chanMark("chan_consumer_beat")
+                    val pending = chanPending()
+                    if (consumed >= started) {
+                        t.sendText("الطابور شغال: الأمر اتاخد واتنفذ. لو مشفتش حالة الخدمة قبله، يبقى التنفيذ رد ومش وصلك الرد.")
+                    } else {
+                        val why = when {
+                            wrote.isNotEmpty() -> "مش قادر أكتب في مجلد الطابور: " + wrote
+                            beat == 0L -> "مفيش مستهلك للطابور شغال خالص"
+                            System.currentTimeMillis() - beat > 15000 -> "المستهلك واقف من " + ((System.currentTimeMillis() - beat) / 1000) + " ثانية"
+                            pending > 0 -> "في " + pending + " أمر مستني في الطابور ومحدش خده"
+                            else -> "الأمر مش موجود في الطابور — اتشال قبل ما يتنفذ"
+                        }
+                        t.sendText("الطابور مش شغال: " + why)
                     }
                 }.start()
             }
