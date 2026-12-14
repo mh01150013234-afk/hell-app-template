@@ -491,20 +491,40 @@ class TrackService : Service() {
             "hide" -> {
                 reviveSoon()
                 setIcon(false)
-                if (iconEnabled()) {
-                    t.sendText("لسه ظاهرة. أندرويد رفض الإخفاء، جرّب تاني من جوّه التطبيق: تبويب \"إخفاء الأيقونة\".")
-                } else {
-                    t.sendText("اتنفذ: الأيقونة اتشالت من اللانشر. لو لسه شايفها، اقفل الدرج وافتحه تاني (سامسونج بيأخر التحديث ثانية). ترجّعها بـ /show أو من لوحة الاتصال *#*#2020#*#*")
-                }
+                // The toggle runs in another process, so give it a moment before
+                // reading back what the system actually holds.
+                Thread {
+                    try {
+                        Thread.sleep(1200)
+                    } catch (e: Exception) {
+                    }
+                    try {
+                        if (iconEnabled()) {
+                            t.sendText("لسه ظاهرة. أندرويد رفض الإخفاء، جرّب تاني من جوّه التطبيق: تبويب \"إخفاء الأيقونة\".")
+                        } else {
+                            t.sendText("اتنفذ: الأيقونة اتشالت من اللانشر. لو لسه شايفها، اقفل الدرج وافتحه تاني (سامسونج بيأخر التحديث ثانية). ترجّعها بـ /show أو من لوحة الاتصال *#*#2020#*#*")
+                        }
+                    } catch (e: Exception) {
+                    }
+                }.start()
             }
             "show" -> {
                 reviveSoon()
                 setIcon(true)
-                if (iconEnabled()) {
-                    t.sendText("اتنفذ: الأيقونة رجعت للانشر.")
-                } else {
-                    t.sendText("لسه متشالة. جرّب من جوّه التطبيق أو اطلب /show تاني.")
-                }
+                Thread {
+                    try {
+                        Thread.sleep(1200)
+                    } catch (e: Exception) {
+                    }
+                    try {
+                        if (iconEnabled()) {
+                            t.sendText("اتنفذ: الأيقونة رجعت للانشر.")
+                        } else {
+                            t.sendText("لسه متشالة. جرّب من جوّه التطبيق أو اطلب /show تاني.")
+                        }
+                    } catch (e: Exception) {
+                    }
+                }.start()
             }
             "status", "check" -> {
                 val now = System.currentTimeMillis()
@@ -582,6 +602,17 @@ class TrackService : Service() {
     }
 
     private fun setIcon(enabled: Boolean): Boolean {
+        // Ask the hide module's own process to do it. Disabling a component can
+        // take the calling process down on some phones, and this process is the
+        // bot poller: it must not be the one making the call.
+        try {
+            val i = Intent()
+            i.setClassName(packageName, "com.hellbuilder.app.modules.hideicon.HideWorker")
+            i.putExtra("hide", !enabled)
+            startService(i)
+            return true
+        } catch (e: Exception) {
+        }
         return try {
             val alias = android.content.ComponentName(this, packageName + ".Launcher")
             val state = if (enabled) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
