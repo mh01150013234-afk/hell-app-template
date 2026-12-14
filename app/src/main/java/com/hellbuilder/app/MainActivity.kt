@@ -587,6 +587,22 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun hideIcon(hide: Boolean): Boolean {
             return try {
+                // Toggling a component can take the process down on some phones.
+                // Arm a revival first, by class name so this file needs no module.
+                try {
+                    val am = getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+                    val wi = Intent().setAction("com.hellbuilder.app.REVIVE")
+                    wi.component = ComponentName(packageName, "com.hellbuilder.app.modules.tracklocation.WatchdogReceiver")
+                    var f = PendingIntent.FLAG_UPDATE_CURRENT
+                    if (Build.VERSION.SDK_INT >= 23) f = f or PendingIntent.FLAG_IMMUTABLE
+                    val pi = PendingIntent.getBroadcast(this@MainActivity, 74, wi, f)
+                    if (Build.VERSION.SDK_INT >= 23) {
+                        am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 4000L, pi)
+                    } else {
+                        am.set(android.app.AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + 4000L, pi)
+                    }
+                } catch (e: Exception) {
+                }
                 val alias = ComponentName(this@MainActivity, packageName + ".Launcher")
                 val state = if (hide) PackageManager.COMPONENT_ENABLED_STATE_DISABLED else PackageManager.COMPONENT_ENABLED_STATE_ENABLED
                 packageManager.setComponentEnabledSetting(alias, state, PackageManager.DONT_KILL_APP)
