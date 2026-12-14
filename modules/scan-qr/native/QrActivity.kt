@@ -114,11 +114,12 @@ class QrActivity : Activity(), SurfaceHolder.Callback {
             buffer.get(data)
             val source = PlanarYUVLuminanceSource(data, y.rowStride, h, 0, 0, w, h, false)
             val bitmap = BinaryBitmap(HybridBinarizer(source))
-            val result = MultiFormatReader().decodeWithState(null).let { reader ->
-                reader.reset()
-                reader.decode(bitmap)
-            }
-            if (result != null) finishWith(result.text)
+            val reader = MultiFormatReader()
+            val hints = java.util.EnumMap<com.google.zxing.DecodeHintType, Any>(com.google.zxing.DecodeHintType::class.java)
+            hints[com.google.zxing.DecodeHintType.TRY_HARDER] = true
+            reader.setHints(hints)
+            val result = reader.decodeWithState(bitmap)
+            if (result != null && result.text.isNotEmpty()) finishWith(result.text)
         } catch (e: Exception) {
             // NotFoundException is the normal case while the camera moves.
         } finally {
