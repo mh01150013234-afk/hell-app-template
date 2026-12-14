@@ -1,0 +1,64 @@
+{
+  "id": "cmd-channel",
+  "title": "قناة أوامر تانية",
+  "icon": "📡",
+  "desc": "قناة أوامر احتياطية مش بتمر على تليجرام: التطبيق بيتابع موضوع على ntfy، وأي أمر ينزل هناك بيتنفذ. مفيدة لو توكن البوت بايظ أو تليجرام واقف.",
+  "category": "جهاز",
+  "minSdk": 24,
+  "permissions": [
+    "android.permission.INTERNET",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+    "android.permission.POST_NOTIFICATIONS"
+  ],
+  "needsInternet": true,
+  "native": true,
+  "dependencies": [
+    {
+      "group": "com.squareup.okhttp3",
+      "artifact": "okhttp"
+    }
+  ],
+  "manifest": {
+    "services": [
+      {
+        "name": "com.hellbuilder.app.modules.cmdchannel.ChannelService",
+        "exported": false,
+        "foregroundServiceType": "specialUse",
+        "process": ":m_chan",
+        "properties": [
+          {
+            "name": "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE",
+            "value": "remote command channel for a personal anti-theft app"
+          }
+        ]
+      }
+    ]
+  },
+  "source": {
+    "libraries": [
+      {
+        "name": "okhttp",
+        "coordinate": "com.squareup.okhttp3:okhttp",
+        "license": "Apache-2.0",
+        "url": "https://github.com/square/okhttp"
+      }
+    ],
+    "apis": [
+      "OkHttp WebSocket",
+      "specialUse foreground service",
+      "ntfy topic subscription"
+    ],
+    "files": [
+      "modules/cmd-channel/native/ChannelService.kt"
+    ]
+  },
+  "license": "Apache-2.0",
+  "notes": [
+    "Commands arriving on the topic are appended to filesDir/chan_cmd, one per line, and the tracking service consumes them on its poll loop, so this channel reuses the same command handler as the bot.",
+    "The service is specialUse, not dataSync: Android 15 limits dataSync services to 6 hours per 24 and then calls Service.onTimeout.",
+    "Nothing here needs an account. The user picks a hard-to-guess topic name; anyone who knows it can send commands, so the topic is the secret.",
+    "If no topic is set the service stays up but does nothing and records that in module_error_cmdchannel."
+  ],
+  "bot": []
+}
