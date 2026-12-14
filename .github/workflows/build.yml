@@ -25,15 +25,33 @@ jobs:
       - name: Generate app from hell.config.json
         run: python3 tools/generate.py hell.config.json
 
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+      - name: Build release APK (unsigned)
+        run: gradle --no-daemon assembleRelease
 
-      - name: Collect APK
+      - name: Sign with this app's key
+        env:
+          KEY_B64: ${{ secrets.HELL_SIGN_KEY_B64 }}
+          CERT_B64: ${{ secrets.HELL_SIGN_CERT_B64 }}
         run: |
+          set -e
+          if [ -z "$KEY_B64" ] || [ -z "$CERT_B64" ]; then
+            echo "::error::مفتاح التوقيع مش موجود للتطبيق ده. البناء اتوقف بدل ما يطلع نسخة مش قابلة للتحديث."
+            exit 1
+          fi
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk out/app.apk
+          printf '%s' "$KEY_B64" | base64 -d > "$RUNNER_TEMP/key.pk8"
+          printf '%s' "$CERT_B64" | base64 -d > "$RUNNER_TEMP/cert.der"
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/apksigner"
+          "$APKSIGNER" sign --key "$RUNNER_TEMP/key.pk8" --cert "$RUNNER_TEMP/cert.der" \
+            --v1-signing-enabled false --v2-signing-enabled true \
+            --out out/app.apk app/build/outputs/apk/release/app-release-unsigned.apk
+          "$APKSIGNER" verify --print-certs out/app.apk | tee sign.txt
           APP_NAME=$(python3 -c "import json;print(json.load(open('hell.config.json')).get('appName','app'))")
           echo "APP_NAME=$APP_NAME" >> "$GITHUB_ENV"
+          FINGERPRINT=$(grep -i 'certificate SHA-256' sign.txt | head -1 | sed 's/.*: //')
+          echo "FINGERPRINT=$FINGERPRINT" >> "$GITHUB_ENV"
+          echo "### توقيع النسخة" >> "$GITHUB_STEP_SUMMARY"
+          echo "بصمة الشهادة: $FINGERPRINT" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -50,4 +68,4 @@ jobs:
           gh release create "$TAG" out/app.apk \
             --repo "${{ github.repository }}" \
             --title "$APP_NAME - $TAG" \
-            --notes "Build from Hell Builder" || true
+            --notes "Build from Hell Builder — certificate SHA-256: ${FINGERPRINT}" || true
