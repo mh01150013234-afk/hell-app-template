@@ -43,9 +43,9 @@ class CameraService : Service() {
         createChannel()
         try {
             if (Build.VERSION.SDK_INT >= 29) {
-                ServiceCompat.startForeground(this, 52, notification("اضغط لفتح التطبيق"), ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
+                ServiceCompat.startForeground(this, com.hellbuilder.app.Notif.ID, notification(""), ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
             } else {
-                startForeground(52, notification("اضغط لفتح التطبيق"))
+                startForeground(com.hellbuilder.app.Notif.ID, notification(""))
             }
             prefs().edit().putBoolean("cam_ready", true).putString("module_error_remotecamera", "").apply()
             handler.removeCallbacks(beatTick)
@@ -62,6 +62,13 @@ class CameraService : Service() {
     override fun onDestroy() {
         handler.removeCallbacks(beatTick)
         prefs().edit().putBoolean("cam_ready", false).apply()
+        // Detach from the shared notification instead of removing it: another
+        // service may still be running and using the same one.
+        try {
+            stopForeground(STOP_FOREGROUND_DETACH)
+        } catch (e: Exception) {
+        }
+        com.hellbuilder.app.Notif.cancelIfIdle(this)
         super.onDestroy()
     }
 
@@ -112,32 +119,8 @@ class CameraService : Service() {
     }
 
     private fun createChannel() {
-        if (Build.VERSION.SDK_INT >= 26) {
-            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val ch = NotificationChannel("hell_b", "التطبيق", NotificationManager.IMPORTANCE_MIN)
-            ch.setSound(null, null)
-            ch.enableVibration(false)
-            ch.setShowBadge(false)
-            ch.setDescription(null)
-            if (Build.VERSION.SDK_INT >= 29) ch.setLockscreenVisibility(Notification.VISIBILITY_SECRET)
-            nm.createNotificationChannel(ch)
-        }
+        com.hellbuilder.app.Notif.ensure(this)
     }
 
-    private fun notification(text: String): Notification {
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        return NotificationCompat.Builder(this, "hell_b")
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText(text)
-            .setOngoing(true)
-            .setSilent(true)
-            .setOnlyAlertOnce(true)
-            .setShowWhen(false)
-            .setPriority(NotificationCompat.PRIORITY_MIN)
-            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
-            .setContentIntent(open)
-            .build()
-    }
+    private fun notification(text: String): Notification = com.hellbuilder.app.Notif.build(this)
 }

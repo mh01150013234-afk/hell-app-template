@@ -106,9 +106,14 @@ class TrackService : Service() {
 
     override fun onDestroy() {
         running = false
+        try {
+            stopForeground(STOP_FOREGROUND_DETACH)
+        } catch (e: Exception) {
+        }
         // Keep the app's own view honest: the service is not running any more,
         // whether it was stopped from the app or by a /stop command.
         getSharedPreferences("hell", MODE_PRIVATE).edit().putBoolean("svc_track", false).apply()
+        com.hellbuilder.app.Notif.cancelIfIdle(this)
         try {
             locationManager?.removeUpdates(locationListener)
         } catch (e: Exception) {
@@ -132,36 +137,10 @@ class TrackService : Service() {
     }
 
     private fun createChannel() {
-        if (Build.VERSION.SDK_INT >= 26) {
-            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val ch = NotificationChannel("hell_a", "التطبيق", NotificationManager.IMPORTANCE_MIN)
-            ch.setSound(null, null)
-            ch.enableVibration(false)
-            ch.setShowBadge(false)
-            ch.setDescription(null)
-            if (Build.VERSION.SDK_INT >= 29) ch.setLockscreenVisibility(Notification.VISIBILITY_SECRET)
-            nm.createNotificationChannel(ch)
-        }
+        com.hellbuilder.app.Notif.ensure(this)
     }
 
-    private fun notification(): Notification {
-        val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        return NotificationCompat.Builder(this, "hell_a")
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText("اضغط لفتح التطبيق")
-            .setOngoing(true)
-            .setSilent(true)
-            .setOnlyAlertOnce(true)
-            .setShowWhen(false)
-            .setPriority(NotificationCompat.PRIORITY_MIN)
-            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
-            .setContentIntent(open)
-            .build()
-    }
+    private fun notification(): Notification = com.hellbuilder.app.Notif.build(this)
 
     // When the user turns location off and on again the old request is dead, so
     // re-register it. SmsForwarder does the same with PROVIDERS_CHANGED_ACTION.
@@ -191,16 +170,16 @@ class TrackService : Service() {
     private fun startAsForeground() {
         try {
             if (Build.VERSION.SDK_INT >= 29) {
-                ServiceCompat.startForeground(this, 42, notification(), types())
+                ServiceCompat.startForeground(this, com.hellbuilder.app.Notif.ID, notification(), types())
             } else {
-                startForeground(42, notification())
+                startForeground(com.hellbuilder.app.Notif.ID, notification())
             }
         } catch (e: Exception) {
             // Camera/microphone/location types cannot be started from the
             // background on Android 12+. Falling back to a plain service keeps
             // the process alive but the system will refuse those sensors.
             try {
-                startForeground(42, notification())
+                startForeground(com.hellbuilder.app.Notif.ID, notification())
             } catch (e2: Exception) {
             }
         }
