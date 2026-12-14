@@ -22,14 +22,14 @@ class WatchdogReceiver : BroadcastReceiver() {
 
         // One-shot alarm used to bring the service back shortly after the app is
         // swiped away.
-        fun scheduleRevive(context: Context, seconds: Int) {
+        fun scheduleRevive(context: Context, seconds: Int, requestCode: Int = 72) {
             try {
                 val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
                 val at = System.currentTimeMillis() + seconds * 1000L
                 val i = Intent(context, WatchdogReceiver::class.java).setAction("com.hellbuilder.app.REVIVE")
                 var flags = PendingIntent.FLAG_UPDATE_CURRENT
                 if (Build.VERSION.SDK_INT >= 23) flags = flags or PendingIntent.FLAG_IMMUTABLE
-                val pi = PendingIntent.getBroadcast(context, 72, i, flags)
+                val pi = PendingIntent.getBroadcast(context, requestCode, i, flags)
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
             } catch (e: Exception) {
             }
@@ -75,9 +75,21 @@ class WatchdogReceiver : BroadcastReceiver() {
             return
         }
         schedule(context)
-        if (!prefs.getBoolean("svc_track", false)) return
+        val armed = prefs.getBoolean("track_armed", false)
         val beat = prefs.getLong("track_beat", 0L)
         val quiet = if (beat == 0L) 999L else (System.currentTimeMillis() - beat) / 60000
+        // Revive first, report second. Before this the watchdog only complained,
+        // so a dead service stayed dead until someone opened the app.
+        if (armed && quiet >= 3) {
+            try {
+                val i = Intent()
+                i.setClassName(context.packageName, "com.hellbuilder.app.modules.tracklocation.TrackService")
+                if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
+            } catch (e: Exception) {
+                prefs.edit().putString("module_error_track", "مش قادر أشغل الخدمة تاني: " + (e.message ?: "")).apply()
+            }
+        }
+        if (!prefs.getBoolean("svc_track", false)) return
         if (quiet < 25) return
         val lastAlert = prefs.getLong("watchdog_last_alert", 0L)
         if (System.currentTimeMillis() - lastAlert < 60 * 60 * 1000L) return
