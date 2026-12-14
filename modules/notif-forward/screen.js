@@ -13,6 +13,7 @@ Hell.registerModule({
     }
 
     var state = Hell.el('p', 'muted', '');
+    var errBox = Hell.el('p', 'err', '');
     function paint() {
       var ok = false;
       try { ok = N.notificationAccess(); } catch (e) {}
@@ -20,9 +21,13 @@ Hell.registerModule({
       state.textContent = ok
         ? ('✅ الوصول للإشعارات مفتوح. ' + (on ? 'التحويل شغال.' : 'التحويل متوقف، /notif on يرجعه.'))
         : '❌ الوصول للإشعارات مقفول، مفيش حاجة هتتبعت.';
+      var err = '';
+      try { err = N.moduleStatus('notif-forward'); } catch (e) { err = ''; }
+      if (errBox) errBox.textContent = err ? ('آخر مشكلة: ' + err) : '';
     }
     paint();
     card.appendChild(state);
+    card.appendChild(errBox);
 
     var open = Hell.el('button', 'btn big', 'افتح إعدادات الوصول للإشعارات');
     open.onclick = function () { N.openNotificationAccess(); };
@@ -39,6 +44,7 @@ Hell.registerModule({
     steps.appendChild(Hell.el('p', 'muted', '3. لاقي "امسك حرامي" في القايمة، فعّله، وأكد التحذير.'));
     steps.appendChild(Hell.el('p', 'muted', '4. ارجع للتطبيق ده ودوس "اتأكد تاني" لحد ما تبقى ✅.'));
     steps.appendChild(Hell.el('p', 'muted', 'ملاحظة: أندرويد بيشيل التفعيل لو التطبيق اتحدّث بنسخة جديدة أحيانًا. لو الإشعارات وقفت، ارجع للخطوة ٣.'));
+    steps.appendChild(Hell.el('p', 'muted', 'وقت الهدوء اللي بتظبطه في تبويب "تحويل الرسايل" بيسري على الإشعارات كمان.'));
     root.appendChild(steps);
   }
 });

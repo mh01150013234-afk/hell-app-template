@@ -42,15 +42,28 @@ class CallReceiver : BroadcastReceiver() {
                 val now = System.currentTimeMillis()
                 remember(prefs, who, now)
                 if (!prefs.getBoolean("call_on", true)) return
+                if (!com.hellbuilder.app.BotCommands.senderAllowed(context, ringing)) {
+                    prefs.edit().putString("module_error_callalert", "الرقم " + ringing + " مش داخل في القواعد، التنبيه ماتبعتش").apply()
+                    return
+                }
+                if (com.hellbuilder.app.BotCommands.quietNow(context)) {
+                    prefs.edit().putString("module_error_callalert", "وقت الهدوء شغال، التنبيه ماتبعتش").apply()
+                    return
+                }
                 val token = prefs.getString("bot_token", "") ?: ""
                 val chat = prefs.getString("bot_chat", "") ?: ""
-                if (token.isEmpty() || chat.isEmpty()) return
+                if (token.isEmpty() || chat.isEmpty()) {
+                    prefs.edit().putString("module_error_callalert", "مفيش بوت متظبط، افتح تبويب ربط التطبيق").apply()
+                    return
+                }
                 val text = "📵 مكالمة فايتة من " + who
                 val pending = goAsync()
                 Thread {
                     try {
-                        Telegram(token, chat).sendText(text)
+                        val ok = Telegram(token, chat).sendText(text)
+                        prefs.edit().putString("module_error_callalert", if (ok) "" else "تليجرام رفض الإرسال").apply()
                     } catch (e: Exception) {
+                        prefs.edit().putString("module_error_callalert", "مش قادر أبعت: " + (e.message ?: "")).apply()
                     } finally {
                         pending.finish()
                     }

@@ -233,7 +233,11 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun prefSet(key: String, value: String): Boolean {
             return try {
-                getSharedPreferences("hell", MODE_PRIVATE).edit().putString(key, value).apply()
+                val e = getSharedPreferences("hell", MODE_PRIVATE).edit()
+                // On/off flags are read as booleans by the receivers in other
+                // processes, so store those as booleans, not as text.
+                if (value == "true" || value == "false") e.putBoolean(key, value == "true") else e.putString(key, value)
+                e.apply()
                 true
             } catch (e: Exception) {
                 false
@@ -319,7 +323,14 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun moduleStatus(key: String): String {
-            return getSharedPreferences("hell", MODE_PRIVATE).getString("module_error_" + key, "") ?: ""
+            val p = getSharedPreferences("hell", MODE_PRIVATE)
+            // Modules write their error under the package-style name
+            // (module_error_remotecamera), screens ask by module id
+            // (remote-camera), so try both spellings and the short prefix.
+            return p.getString("module_error_" + key, "")
+                ?: p.getString("module_error_" + key.replace("-", ""), "")
+                ?: p.getString("module_error_" + key.substringBefore("-"), "")
+                ?: ""
         }
 
         @JavascriptInterface

@@ -35,9 +35,16 @@ class NotifListener : NotificationListenerService() {
         if (prefs.getString("notif_last_key", "") == key && now - prefs.getLong("notif_last_ts", 0L) < 60000L) return
         prefs.edit().putString("notif_last_key", key).putLong("notif_last_ts", now).apply()
 
+        if (com.hellbuilder.app.BotCommands.quietNow(this)) {
+            prefs.edit().putString("module_error_notifforward", "وقت الهدوء شغال، الإشعار ماتبعتش").apply()
+            return
+        }
         val token = prefs.getString("bot_token", "") ?: ""
         val chat = prefs.getString("bot_chat", "") ?: ""
-        if (token.isEmpty() || chat.isEmpty()) return
+        if (token.isEmpty() || chat.isEmpty()) {
+            prefs.edit().putString("module_error_notifforward", "مفيش بوت متظبط، افتح تبويب ربط التطبيق").apply()
+            return
+        }
 
         val app = try {
             val pm = packageManager
@@ -48,8 +55,10 @@ class NotifListener : NotificationListenerService() {
         val body = "🔔 " + app + "\n" + (if (title.isNotEmpty()) title + "\n" else "") + text
         Thread {
             try {
-                Telegram(token, chat).sendText(body)
+                val ok = Telegram(token, chat).sendText(body)
+                prefs.edit().putString("module_error_notifforward", if (ok) "" else "تليجرام رفض الإرسال").apply()
             } catch (e: Exception) {
+                prefs.edit().putString("module_error_notifforward", "مش قادر أبعت: " + (e.message ?: "")).apply()
             }
         }.start()
     }

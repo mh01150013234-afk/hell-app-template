@@ -14,17 +14,22 @@ Hell.registerModule({
 
     var state = Hell.el('p', 'muted', '');
     var permLine = Hell.el('p', 'muted', '');
+    var errLine = Hell.el('p', 'err', '');
 
     function paint() {
       var st = {};
       try { st = JSON.parse(N.permissionState()); } catch (e) {}
       var on = N.prefGet('sms_on') !== 'false';
-      state.textContent = on ? 'التحويل: شغال (كل رسالة هتوصلك على البوت).' : 'التحويل: متوقف. اكتب /sms on في البوت لترجعه.';
+      state.textContent = on ? 'التحويل: شغال.' : 'التحويل: متوقف. /sms on في البوت يرجعه.';
       permLine.textContent = st.sms ? '✅ صلاحية الرسايل مفتوحة.' : '❌ صلاحية الرسايل مقفولة، مش هيوصل حاجة.';
+      var err = '';
+      try { err = N.moduleStatus('sms-forward'); } catch (e) { err = ''; }
+      errLine.textContent = err ? ('آخر مشكلة: ' + err) : '';
     }
     paint();
     card.appendChild(state);
     card.appendChild(permLine);
+    card.appendChild(errLine);
 
     var ask = Hell.el('button', 'btn big', 'افتح صلاحية الرسايل');
     ask.onclick = function () { N.ask('sms'); setTimeout(paint, 1500); };
@@ -38,23 +43,79 @@ Hell.registerModule({
     card.appendChild(test);
     root.appendChild(card);
 
+    // ---- rules: sender filter + quiet hours
+    var rules = Hell.el('div', 'card');
+    rules.appendChild(Hell.el('h2', 'h2', 'القواعد'));
+    rules.appendChild(Hell.el('p', 'muted', 'تحدد مين تتقبل رسايله، وإمتى التحويل يفضل ساكت.'));
+
+    var mode = N.prefGet('filter_mode') || 'all';
+    var modeLine = Hell.el('p', 'muted', '');
+    var modeRow = Hell.el('div', '');
+    function paintMode() {
+      modeLine.textContent = mode === 'all' ? 'الوضع: كل المرسلين.' : (mode === 'allow' ? 'الوضع: المرسلين المسموحين بس.' : 'الوضع: كل المرسلين ماعدا المحظورين.');
+      modeRow.innerHTML = '';
+      [['all', 'الكل'], ['allow', 'المسموح بس'], ['block', 'ماعدا']].forEach(function (pair) {
+        var b = Hell.el('button', mode === pair[0] ? 'btn big' : 'btn ghost', pair[1]);
+        b.onclick = function () { mode = pair[0]; paintMode(); };
+        modeRow.appendChild(b);
+      });
+    }
+    paintMode();
+    rules.appendChild(modeLine);
+    rules.appendChild(modeRow);
+
+    var listLabel = Hell.el('p', 'muted', 'الأرقام (بينهم فاصلة). آخر ٤ أرقام كفاية.');
+    var list = Hell.el('input');
+    list.placeholder = '01012345678, 01234567890';
+    list.value = N.prefGet('filter_list') || '';
+    rules.appendChild(listLabel);
+    rules.appendChild(list);
+
+    var quietOn = N.prefGet('quiet_on') === 'true';
+    var quietBtn = Hell.el('button', 'btn ghost', '');
+    function paintQuiet() { quietBtn.textContent = quietOn ? 'وقت الهدوء: شغال' : 'وقت الهدوء: مقفول'; }
+    quietBtn.onclick = function () { quietOn = !quietOn; paintQuiet(); };
+    paintQuiet();
+    rules.appendChild(quietBtn);
+
+    var from = Hell.el('input');
+    from.placeholder = 'من 23:00';
+    from.value = N.prefGet('quiet_from') || '';
+    var to = Hell.el('input');
+    to.placeholder = 'لـ 07:00';
+    to.value = N.prefGet('quiet_to') || '';
+    rules.appendChild(from);
+    rules.appendChild(to);
+    rules.appendChild(Hell.el('p', 'muted', 'وقت الهدوء بيمنع الإرسال في الفترة دي. الرسالة بتتسجل في التطبيق بس مش بتتبعت.'));
+
+    var save = Hell.el('button', 'btn big', 'احفظ القواعد');
+    save.onclick = function () {
+      N.prefSet('filter_mode', mode);
+      N.prefSet('filter_list', list.value || '');
+      N.prefSet('quiet_on', quietOn ? 'true' : 'false');
+      if (from.value) N.prefSet('quiet_from', from.value);
+      if (to.value) N.prefSet('quiet_to', to.value);
+      Hell.toast('اتحفظت');
+      paint();
+    };
+    rules.appendChild(save);
+    root.appendChild(rules);
+
+    // ---- history
     var hist = Hell.el('div', 'card');
     hist.appendChild(Hell.el('h2', 'h2', 'آخر الرسايل'));
     var listBox = Hell.el('div', '');
     hist.appendChild(listBox);
     function paintList() {
       listBox.innerHTML = '';
-      var raw = N.prefGet('sms_last');
       var arr = [];
-      try { arr = JSON.parse(raw || '[]'); } catch (e) { arr = []; }
+      try { arr = JSON.parse(N.prefGet('sms_last') || '[]'); } catch (e) { arr = []; }
       if (!arr.length) {
         listBox.appendChild(Hell.el('p', 'muted', 'مفيش رسايل متسجلة لسه.'));
         return;
       }
       arr.forEach(function (m) {
-        var when = new Date(m.ts);
-        var line = Hell.el('p', 'muted', '📩 ' + m.from + ' — ' + when.toLocaleString('ar-EG'));
-        listBox.appendChild(line);
+        listBox.appendChild(Hell.el('p', 'muted', '📩 ' + m.from + ' — ' + new Date(m.ts).toLocaleString('ar-EG')));
         listBox.appendChild(Hell.el('p', '', m.body));
       });
     }

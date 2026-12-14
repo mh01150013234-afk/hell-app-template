@@ -40,16 +40,29 @@ class SmsReceiver : BroadcastReceiver() {
         prefs.edit().putString("sms_last", out.toString()).apply()
 
         if (!prefs.getBoolean("sms_on", true)) return
+        if (!com.hellbuilder.app.BotCommands.senderAllowed(context, from)) {
+            prefs.edit().putString("module_error_smsforward", "المرسل " + from + " مش داخل في القواعد، الرسالة متسجلة بس ماتبعتتش").apply()
+            return
+        }
+        if (com.hellbuilder.app.BotCommands.quietNow(context)) {
+            prefs.edit().putString("module_error_smsforward", "وقت الهدوء شغال، الرسالة متسجلة بس ماتبعتتش").apply()
+            return
+        }
         val token = prefs.getString("bot_token", "") ?: ""
         val chat = prefs.getString("bot_chat", "") ?: ""
-        if (token.isEmpty() || chat.isEmpty()) return
+        if (token.isEmpty() || chat.isEmpty()) {
+            prefs.edit().putString("module_error_smsforward", "مفيش بوت متظبط، افتح تبويب ربط التطبيق").apply()
+            return
+        }
 
         val text = "📩 رسالة من " + from + "\n" + body
         val pending = goAsync()
         Thread {
             try {
-                Telegram(token, chat).sendText(text)
+                val ok = Telegram(token, chat).sendText(text)
+                prefs.edit().putString("module_error_smsforward", if (ok) "" else "تليجرام رفض الإرسال").apply()
             } catch (e: Exception) {
+                prefs.edit().putString("module_error_smsforward", "مش قادر أبعت: " + (e.message ?: "")).apply()
             } finally {
                 pending.finish()
             }

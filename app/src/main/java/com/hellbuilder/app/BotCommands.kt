@@ -35,7 +35,7 @@ object BotCommands {
                             val o = arr.optJSONObject(i) ?: continue
                             sb.append("\n\n📩 ").append(o.optString("from")).append("\n").append(o.optString("body"))
                         }
-                        send(sb.toString())
+                        send(sb.toString() + "\n\n" + rulesSummary(context))
                     }
                 }
             }
@@ -77,6 +77,67 @@ object BotCommands {
             else -> return false
         }
         return true
+    }
+
+    // Rules shared by the SMS, call and notification modules: a sender filter and
+    // a quiet window. Small on purpose, and stored in the same preferences so a
+    // receiver in another process sees them.
+    fun quietNow(context: Context): Boolean {
+        return try {
+            val p = context.getSharedPreferences("hell", Context.MODE_PRIVATE)
+            if (!p.getBoolean("quiet_on", false)) return false
+            val from = minutes(p.getString("quiet_from", "23:00") ?: "23:00")
+            val to = minutes(p.getString("quiet_to", "07:00") ?: "07:00")
+            if (from < 0 || to < 0) return false
+            val cal = java.util.Calendar.getInstance()
+            val now = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+            if (from == to) false else if (from < to) now in from until to else (now >= from || now < to)
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    fun senderAllowed(context: Context, number: String): Boolean {
+        return try {
+            val p = context.getSharedPreferences("hell", Context.MODE_PRIVATE)
+            val mode = p.getString("filter_mode", "all") ?: "all"
+            if (mode == "all") return true
+            val digits = number.filter { it.isDigit() }
+            val list = (p.getString("filter_list", "") ?: "")
+                .split(",", "\n")
+                .map { it.filter { c -> c.isDigit() } }
+                .filter { it.length >= 4 }
+            val hit = digits.isNotEmpty() && list.any { l -> digits.endsWith(l) || l.endsWith(digits) }
+            if (mode == "allow") hit else !hit
+        } catch (e: Exception) {
+            true
+        }
+    }
+
+    fun rulesSummary(context: Context): String {
+        val p = context.getSharedPreferences("hell", Context.MODE_PRIVATE)
+        val mode = p.getString("filter_mode", "all") ?: "all"
+        val list = (p.getString("filter_list", "") ?: "").trim()
+        val filter = when (mode) {
+            "allow" -> "المرسلين المسموحين بس: " + (if (list.isEmpty()) "مفيش حد متسجل" else list)
+            "block" -> "ماعدا: " + (if (list.isEmpty()) "مفيش حد متسجل" else list)
+            else -> "كل المرسلين"
+        }
+        val quiet = if (p.getBoolean("quiet_on", false)) {
+            "وقت الهدوء: من " + (p.getString("quiet_from", "23:00")) + " لـ " + (p.getString("quiet_to", "07:00"))
+        } else {
+            "وقت الهدوء: مقفول"
+        }
+        return filter + "\n" + quiet
+    }
+
+    private fun minutes(hhmm: String): Int {
+        val parts = hhmm.trim().split(":")
+        if (parts.size != 2) return -1
+        val h = parts[0].toIntOrNull() ?: return -1
+        val m = parts[1].toIntOrNull() ?: return -1
+        if (h !in 0..23 || m !in 0..59) return -1
+        return h * 60 + m
     }
 
     fun notifAccess(context: Context): Boolean {
