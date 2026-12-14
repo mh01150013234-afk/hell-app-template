@@ -204,6 +204,8 @@ def main():
                 attrs.append('android:exported="%s"' % ("true" if c.get("exported") else "false"))
             if c.get("foregroundServiceType"):
                 attrs.append('android:foregroundServiceType="%s"' % c["foregroundServiceType"])
+            if c.get("process"):
+                attrs.append('android:process="%s"' % c["process"])
             actions = c.get("actions") or []
             data_el = c.get("data") or {}
             if actions:
