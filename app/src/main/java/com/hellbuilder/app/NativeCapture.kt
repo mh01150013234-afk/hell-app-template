@@ -19,6 +19,10 @@ object NativeCapture {
     @Volatile var lastAudioError: String = ""
     @Volatile var lastAudioFormat: String = ""
     @Volatile var lastAudioAttempts: Int = 0
+    // Second opinion on "is there sound in this file": the peak measured from the
+    // decoded audio itself. Some devices return 0 from getMaxAmplitude even with a
+    // perfectly good recording, so the peak alone must not be able to fail a take.
+    @Volatile var lastAudioRms: Int = -1
 
     fun audio(context: Context, seconds: Int): File? {
         lastAudioAttempts = 0
@@ -37,14 +41,18 @@ object NativeCapture {
             val size = f.length()
             val peak = lastAudioPeak
             val dur = lastAudioDurationMs
-            val usable = size > 2000L && dur >= 700L && peak > 0
+            // Decode the file only when the recorder's own level says silence.
+            if (peak <= 0) lastAudioRms = rmsLevel(f)
+            val rms = lastAudioRms
+            val signal = peak > 0 || rms > 0
+            val usable = size > 2000L && dur >= 700L && signal
             if (usable) return f
             f.delete()
             if (lastAudioError.isEmpty()) {
                 lastAudioError = when {
                     size <= 2000L -> "الملف طلع " + size + " بايت بس"
                     dur < 700L -> "مدة التسجيل " + dur + " مللي ثانية بس"
-                    else -> "التسجيل كله ساكت (أقصى مستوى صوت " + peak + ")"
+                    else -> "التسجيل كله ساكت (المستوى من المسجل " + peak + "، ومن الملف نفسه " + lastAudioRms + ")"
                 }
             }
         }
@@ -114,6 +122,90 @@ object NativeCapture {
             }
             out.delete()
             null
+        }
+    }
+
+    // Decodes the file and returns the loudest sample it contains. This is the
+    // check that does not depend on the recorder reporting its input level.
+    private fun rmsLevel(f: File): Int {
+        var extractor: android.media.MediaExtractor? = null
+        var decoder: android.media.MediaCodec? = null
+        return try {
+            extractor = android.media.MediaExtractor()
+            extractor.setDataSource(f.absolutePath)
+            var track = -1
+            for (i in 0 until extractor.trackCount) {
+                val m = extractor.getTrackFormat(i).getString(android.media.MediaFormat.KEY_MIME) ?: ""
+                if (m.startsWith("audio/")) {
+                    track = i
+                    break
+                }
+            }
+            if (track < 0) {
+                0
+            } else {
+                extractor.selectTrack(track)
+                val format = extractor.getTrackFormat(track)
+                val mime = format.getString(android.media.MediaFormat.KEY_MIME) ?: ""
+                decoder = android.media.MediaCodec.createDecoderByType(mime)
+                decoder.configure(format, null, null, 0)
+                decoder.start()
+                val info = android.media.MediaCodec.BufferInfo()
+                var peak = 0
+                val deadline = System.currentTimeMillis() + 3000
+                var inputDone = false
+                var outCount = 0
+                while (System.currentTimeMillis() < deadline && outCount < 40) {
+                    if (!inputDone) {
+                        val inIdx = decoder.dequeueInputBuffer(10000)
+                        if (inIdx >= 0) {
+                            val buf = decoder.getInputBuffer(inIdx)
+                            val n = if (buf == null) -1 else extractor.readSampleData(buf, 0)
+                            if (buf == null || n < 0) {
+                                decoder.queueInputBuffer(inIdx, 0, 0, 0, android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                inputDone = true
+                            } else {
+                                decoder.queueInputBuffer(inIdx, 0, n, extractor.sampleTime, 0)
+                                extractor.advance()
+                            }
+                        }
+                    }
+                    val outIdx = decoder.dequeueOutputBuffer(info, 10000)
+                    if (outIdx >= 0) {
+                        outCount++
+                        if (info.size > 0) {
+                            val out = decoder.getOutputBuffer(outIdx)
+                            if (out != null) {
+                                out.position(info.offset)
+                                out.limit(info.offset + info.size)
+                                val sb = out.asShortBuffer()
+                                while (sb.hasRemaining()) {
+                                    val v = Math.abs(sb.get().toInt())
+                                    if (v > peak) peak = v
+                                }
+                            }
+                        }
+                        decoder.releaseOutputBuffer(outIdx, false)
+                        if ((info.flags and android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return peak
+                    }
+                }
+                peak
+            }
+        } catch (e: Exception) {
+            0
+        } finally {
+            try {
+                decoder?.stop()
+            } catch (e: Exception) {
+            }
+            try {
+                decoder?.release()
+            } catch (e: Exception) {
+            }
+            try {
+                extractor?.release()
+            } catch (e: Exception) {
+            }
         }
     }
 
