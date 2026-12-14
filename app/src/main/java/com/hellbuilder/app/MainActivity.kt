@@ -207,6 +207,18 @@ class MainActivity : Activity() {
             return getSharedPreferences("hell", MODE_PRIVATE).getBoolean("svc_" + key, false)
         }
 
+        // Generic per-module settings store, so a module can hand its own
+        // configuration to its own native code without the shell knowing it.
+        @JavascriptInterface
+        fun setModuleConfig(key: String, json: String) {
+            getSharedPreferences("hell", MODE_PRIVATE).edit().putString("module_config_" + key, json).apply()
+        }
+
+        @JavascriptInterface
+        fun getModuleConfig(key: String): String {
+            return getSharedPreferences("hell", MODE_PRIVATE).getString("module_config_" + key, "") ?: ""
+        }
+
         @JavascriptInterface
         fun moduleStatus(key: String): String {
             return getSharedPreferences("hell", MODE_PRIVATE).getString("module_error_" + key, "") ?: ""
