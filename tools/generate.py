@@ -127,7 +127,7 @@ def main():
     with open(os.path.join(ASSETS, "index.html"), "w", encoding="utf-8") as fh:
         fh.write(out)
 
-    with open(os.path.join(MAIN, "AndroidManifest.xml.tpl"), encoding="utf-8") as fh:
+    with open(os.path.join(ROOT, "tools", "templates", "AndroidManifest.xml.tpl"), encoding="utf-8") as fh:
         manifest_tpl = fh.read()
     perm_lines = "\n".join(
         '    <uses-permission android:name="%s" />' % p for p in sorted(perms)
@@ -135,7 +135,7 @@ def main():
     with open(os.path.join(MAIN, "AndroidManifest.xml"), "w", encoding="utf-8") as fh:
         fh.write(manifest_tpl.replace("__PERMISSIONS__", perm_lines))
 
-    with open(os.path.join(RES, "values", "strings.xml.tpl"), encoding="utf-8") as fh:
+    with open(os.path.join(ROOT, "tools", "templates", "strings.xml.tpl"), encoding="utf-8") as fh:
         strings_tpl = fh.read()
     with open(os.path.join(RES, "values", "strings.xml"), "w", encoding="utf-8") as fh:
         fh.write(strings_tpl.replace("__APP_NAME__", html.escape(name)))
