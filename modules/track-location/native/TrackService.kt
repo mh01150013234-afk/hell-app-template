@@ -235,9 +235,28 @@ class TrackService : Service() {
                 .putString("module_error_track", "").apply()
         } catch (e: Exception) {
         }
+        val hadPrev = lastLat != 0.0 || lastLon != 0.0
         val moved = distanceMeters(lastLat, lastLon, location.latitude, location.longitude)
         lastLat = location.latitude
         lastLon = location.longitude
+        // Automation: one "it moved" message per episode. A phone that is being
+        // carried away says so on its own, without waiting for a command.
+        try {
+            val mp = getSharedPreferences("hell", MODE_PRIVATE)
+            if (hadPrev && mp.getBoolean("rules_on", true) && mp.getBoolean("rules_move", true)) {
+                val thr = (mp.getString("rules_move_m", "150") ?: "150").toDoubleOrNull() ?: 150.0
+                if (moved >= thr && now - lastMoveAlert > 20 * 60 * 1000L) {
+                    lastMoveAlert = now
+                    val mt = bot
+                    if (mt != null) {
+                        Thread {
+                            mt.sendText("\uD83D\uDEB6 التليفون اتحرك " + moved.toInt() + " متر.\nhttps://maps.google.com/?q=" + location.latitude + "," + location.longitude)
+                        }.start()
+                    }
+                }
+            }
+        } catch (e: Exception) {
+        }
         // Heartbeat for the watchdog alarm, and the last fix it can report if
         // this service is killed before it can say anything itself.
         getSharedPreferences("hell", MODE_PRIVATE).edit()
@@ -257,6 +276,7 @@ class TrackService : Service() {
     // pulled out, or no location fix for a while. Off with /rules off.
     private var lastBatteryAlert = 0L
     private var lastNoFixAlert = 0L
+    private var lastMoveAlert = 0L
     private var chargerAlerted = false
 
     private fun checkAutomation(t: Telegram) {
