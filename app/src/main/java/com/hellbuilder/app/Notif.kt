@@ -23,7 +23,7 @@ object Notif {
         if (Build.VERSION.SDK_INT < 26) return
         try {
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val ch = NotificationChannel(CHANNEL_ID, "التطبيق", NotificationManager.IMPORTANCE_MIN)
+            val ch = NotificationChannel(CHANNEL_ID, "مزامنة", NotificationManager.IMPORTANCE_MIN)
             ch.setSound(null, null)
             ch.enableVibration(false)
             ch.setShowBadge(false)
@@ -42,7 +42,7 @@ object Notif {
         return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(context.getString(R.string.app_name))
-            .setContentText("اضغط لفتح التطبيق")
+            .setContentText("شغال في الخلفية")
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)
