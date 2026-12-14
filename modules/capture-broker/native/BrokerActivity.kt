@@ -40,6 +40,10 @@ class BrokerActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        try {
+            java.io.File(filesDir, "broker_resume").writeText(System.currentTimeMillis().toString())
+        } catch (e: Exception) {
+        }
         // Never leave a blank window over the phone if something hangs.
         handler.postDelayed(quit, 20000L)
         Thread {
