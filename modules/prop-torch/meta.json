@@ -1,0 +1,29 @@
+{
+  "id": "prop-torch",
+  "title": "كشاف / فلاش",
+  "icon": "🧩",
+  "desc": "متولّد من cyb3rko/flashdim — uses-feature camera.flash، app/src/main/kotlin/com/cyb3rko/flashdim/App.kt, app/src/main/kotlin/com/cyb3rko/flashdim/AppReviewManager.kt",
+  "category": "مقترح",
+  "minSdk": 24,
+  "permissions": [
+    "android.permission.VIBRATE"
+  ],
+  "needsInternet": true,
+  "native": true,
+  "dependencies": [],
+  "manifest": {},
+  "source": {
+    "libraries": [],
+    "apis": [],
+    "files": [
+      "modules/prop-torch/screen.js"
+    ],
+    "repo": {
+      "repo": "cyb3rko/flashdim",
+      "url": "https://github.com/cyb3rko/flashdim",
+      "license": "Apache-2.0",
+      "stars": 1503,
+      "branch": "main"
+    }
+  }
+}
