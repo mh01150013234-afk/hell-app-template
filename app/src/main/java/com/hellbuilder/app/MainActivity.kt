@@ -340,7 +340,8 @@ class MainActivity : Activity() {
                 val alias = ComponentName(this@MainActivity, packageName + ".Launcher")
                 val state = if (hide) PackageManager.COMPONENT_ENABLED_STATE_DISABLED else PackageManager.COMPONENT_ENABLED_STATE_ENABLED
                 packageManager.setComponentEnabledSetting(alias, state, PackageManager.DONT_KILL_APP)
-                true
+                // Report what the system actually holds, not what was requested.
+                iconHidden() == hide
             } catch (e: Exception) {
                 false
             }

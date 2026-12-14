@@ -279,7 +279,13 @@ class TrackService : Service() {
         val t = bot ?: return
         val parts = command.split(" ").filter { it.isNotEmpty() }
         if (parts.isEmpty()) return
-        val cmd = parts[0].lowercase().trimStart('/')
+        // A keyboard button sends its own text as the message. Older builds put the
+        // label there, so map a label back to its command before giving up.
+        var cmd = parts[0].lowercase().trimStart('/')
+        if (!menuCommands().contains(cmd)) {
+            val byLabel = commandByLabel(command.trim())
+            if (byLabel != null) cmd = byLabel
+        }
         val allowed = menuCommands()
         if (allowed.isNotEmpty() && !allowed.contains(cmd)) {
             t.sendText("الأوامر المتاحة: " + allowed.joinToString("، ") { "/" + it })
@@ -311,12 +317,20 @@ class TrackService : Service() {
                 }
             }
             "hide" -> {
-                val ok = setIcon(false)
-                t.sendText(if (ok) "اختفت الأيقونة. ترجّعها بـ /show أو من لوحة الاتصال *#*#2020#*#*" else "مش قادر أخفي الأيقونة.")
+                setIcon(false)
+                if (iconEnabled()) {
+                    t.sendText("لسه ظاهرة. أندرويد رفض الإخفاء، جرّب تاني من جوّه التطبيق: تبويب \"إخفاء الأيقونة\".")
+                } else {
+                    t.sendText("اتنفذ: الأيقونة اتشالت من اللانشر. لو لسه شايفها، اقفل الدرج وافتحه تاني (سامسونج بيأخر التحديث ثانية). ترجّعها بـ /show أو من لوحة الاتصال *#*#2020#*#*")
+                }
             }
             "show" -> {
-                val ok = setIcon(true)
-                t.sendText(if (ok) "رجعت الأيقونة" else "مش قادر أرجّع الأيقونة.")
+                setIcon(true)
+                if (iconEnabled()) {
+                    t.sendText("اتنفذ: الأيقونة رجعت للانشر.")
+                } else {
+                    t.sendText("لسه متشالة. جرّب من جوّه التطبيق أو اطلب /show تاني.")
+                }
             }
             "status", "check" -> {
                 val now = System.currentTimeMillis()
@@ -366,6 +380,29 @@ class TrackService : Service() {
 
     // Hiding and restoring the launcher icon from the bot, using the alias the
     // app already ships.
+    private fun commandByLabel(text: String): String? {
+        val arr = botMenu()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val label = o.optString("label")
+            val c = o.optString("command")
+            if (c.isEmpty() || label.isEmpty()) continue
+            if (text == label || text == label.trim() || text.endsWith(label)) return c
+        }
+        return null
+    }
+
+    // True when the launcher entry is present and enabled.
+    private fun iconEnabled(): Boolean {
+        return try {
+            val alias = android.content.ComponentName(this, packageName + ".Launcher")
+            val st = packageManager.getComponentEnabledSetting(alias)
+            st != android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        } catch (e: Exception) {
+            true
+        }
+    }
+
     private fun setIcon(enabled: Boolean): Boolean {
         return try {
             val alias = android.content.ComponentName(this, packageName + ".Launcher")

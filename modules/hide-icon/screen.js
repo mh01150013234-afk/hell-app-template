@@ -59,6 +59,10 @@ Hell.registerModule({
     };
     card.appendChild(test);
 
+    var isHidden = false;
+    try { isHidden = N.iconHidden(); } catch (e) {}
+    card.appendChild(Hell.el('p', 'muted', isHidden ? 'حالة الأيقونة دلوقتي: متشالة' : 'حالة الأيقونة دلوقتي: ظاهرة'));
+
     var ready = checks.every(function (c) { return c.ok; });
     var hide = Hell.el('button', 'btn big', ready ? 'اخفي الأيقونة' : 'كمّل الخطوات الأول');
     hide.disabled = !ready;
@@ -66,7 +70,8 @@ Hell.registerModule({
     hide.onclick = function () {
       if (!ready) return;
       var ok = N.hideIcon(true);
-      Hell.toast(ok ? 'اختفت الأيقونة. ترجّعها بـ *#*#2020#*#*' : 'مش قادر أخفيها');
+      var hiddenNow = N.iconHidden();
+      Hell.toast(hiddenNow ? 'اختفت الأيقونة. ترجّعها بـ *#*#2020#*#*' : (ok ? 'أندرويد نفّذ الطلب بس الأيقونة لسه ظاهرة. اقفل الدرج وافتحه تاني.' : 'مش قادر أخفيها'));
       Hell.refresh();
     };
     card.appendChild(hide);
@@ -76,7 +81,11 @@ Hell.registerModule({
     back.appendChild(Hell.el('p', 'muted', 'من لوحة الاتصال اكتب: *#*#2020#*#* وبعدها الأيقونة ترجع فوراً. الكود ده شغال حتى لو الأيقونة مش موجودة خالص.'));
     back.appendChild(Hell.el('p', 'muted', 'أو من إشعار الخدمة اللي تحت: تدوس عليه يفتح التطبيق، وبعدها من نفس الشاشة دوس "رجّع الأيقونة".'));
     var show = Hell.el('button', 'btn ghost', 'رجّع الأيقونة');
-    show.onclick = function () { N.hideIcon(false); Hell.toast('رجعت'); Hell.refresh(); };
+    show.onclick = function () {
+      N.hideIcon(false);
+      Hell.toast(N.iconHidden() ? 'لسه متشالة، جرّب تاني' : 'رجعت');
+      Hell.refresh();
+    };
     back.appendChild(show);
     root.appendChild(card);
     root.appendChild(back);
