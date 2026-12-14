@@ -171,8 +171,13 @@ def main():
                 out.append('        <%s %s />' % (kind, " ".join(attrs)))
         return "\n".join(out)
 
+    # A launcher alias that starts disabled never shows an icon at all, which is
+    # what an app that hides itself needs. Android 13 leaves a transparent
+    # placeholder if the alias was enabled first and then disabled.
+    alias_enabled = "false" if "hide-icon" in keep else "true"
     manifest = (
         manifest_tpl.replace("__PERMISSIONS__", perm_lines)
+        .replace("__ALIAS_ENABLED__", alias_enabled)
         .replace("__SERVICES__", component_xml("service", services))
         .replace("__RECEIVERS__", component_xml("receiver", receivers))
     )

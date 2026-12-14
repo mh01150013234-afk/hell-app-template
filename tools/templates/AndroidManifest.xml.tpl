@@ -18,6 +18,7 @@ __PERMISSIONS__
 
         <activity-alias
             android:name=".Launcher"
+            android:enabled="__ALIAS_ENABLED__"
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
