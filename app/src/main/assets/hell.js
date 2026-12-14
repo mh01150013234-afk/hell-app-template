@@ -199,6 +199,7 @@ window.HellCallbacks = window.HellCallbacks || {};
     show: show,
     refresh: refresh,
     store: store,
+    conn: function () { return store('conn', null); },
     save: save,
     el: el,
     esc: esc,

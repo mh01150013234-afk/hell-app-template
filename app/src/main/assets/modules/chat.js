@@ -1,7 +1,9 @@
 Hell.registerModule({
   id: 'chat',
   render: function (root) {
-    var settings = Hell.store('chat_cfg', { token: '', chatId: '' });
+    var conn = Hell.conn();
+    var provisioned = conn && conn.channel === 'telegram' ? { token: (conn.data || {}).token || '', chatId: (conn.data || {}).chatId || '' } : null;
+    var settings = provisioned || Hell.store('chat_cfg', { token: '', chatId: '' });
     var messages = Hell.store('chat_msgs', []);
 
     var head = Hell.el('div', 'card');
@@ -13,6 +15,11 @@ Hell.registerModule({
     var chatId = Hell.el('input');
     chatId.placeholder = 'chat id';
     chatId.value = settings.chatId || '';
+    if (provisioned) {
+      token.disabled = true;
+      chatId.disabled = true;
+      head.appendChild(Hell.el('p', 'muted', 'الشات متظبط من الهيل بيلدر، مش محتاج تكتب توكن هنا.'));
+    }
     var saveBtn = Hell.el('button', 'btn ghost', 'حفظ الإعدادات');
     saveBtn.onclick = function () {
       Hell.save('chat_cfg', { token: token.value.trim(), chatId: chatId.value.trim() });
