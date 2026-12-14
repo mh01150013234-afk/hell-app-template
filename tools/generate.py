@@ -107,6 +107,12 @@ def main():
                 services.append(svc)
             for rcv in man.get("receivers") or []:
                 receivers.append(rcv)
+
+    shared = cfg.get("manifest") or {}
+    for svc in shared.get("services") or []:
+        services.append(svc)
+    for rcv in shared.get("receivers") or []:
+        receivers.append(rcv)
         title = title or meta.get("title") or mid
         entries.append({"id": mid, "title": title, "icon": icon})
         keep.append(mid)
@@ -148,12 +154,26 @@ def main():
 
     def component_xml(kind, items):
         out = []
-        seen = set()
+        seen = {}
+        merged_items = []
         for c in items:
             name = c.get("name") or ""
-            if not name or name in seen:
+            if not name:
                 continue
-            seen.add(name)
+            if name in seen:
+                prev = seen[name]
+                types = set((prev.get("foregroundServiceType") or "").split("|")) | set((c.get("foregroundServiceType") or "").split("|"))
+                types.discard("")
+                if types:
+                    prev["foregroundServiceType"] = "|".join(sorted(types))
+                continue
+            copy = dict(c)
+            seen[name] = copy
+            merged_items.append(copy)
+        for c in merged_items:
+            name = c.get("name") or ""
+            if not name:
+                continue
             attrs = ['android:name="%s"' % name]
             if c.get("exported") is not None:
                 attrs.append('android:exported="%s"' % ("true" if c.get("exported") else "false"))
@@ -194,7 +214,9 @@ def main():
     with open(gradle_path, encoding="utf-8") as fh:
         gradle = fh.read()
     dep_lines = "\n".join(
-        '    implementation("%s:%s")' % (coord, ver) for coord, ver in sorted(deps.items())
+        '    implementation("%s:%s")' % (coord, ver)
+        for coord, ver in sorted(deps.items())
+        if ('implementation("%s:' % coord) not in gradle
     )
     gradle = gradle.replace("// __MODULE_DEPS__", dep_lines)
     with open(gradle_path, "w", encoding="utf-8") as fh:
