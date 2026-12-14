@@ -155,6 +155,10 @@ class CameraService : Service() {
             } catch (e: Exception) {
             }
             capturing = false
+            try {
+                java.io.File(filesDir, "capture_done").writeText(System.currentTimeMillis().toString())
+            } catch (e: Exception) {
+            }
         }
     }
 
