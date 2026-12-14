@@ -152,7 +152,11 @@ class TrackService : Service() {
     }
 
     private fun startLocation() {
-        if (!granted(Manifest.permission.ACCESS_FINE_LOCATION) && !granted(Manifest.permission.ACCESS_COARSE_LOCATION)) return
+        if (!granted(Manifest.permission.ACCESS_FINE_LOCATION) && !granted(Manifest.permission.ACCESS_COARSE_LOCATION)) {
+            getSharedPreferences("hell", MODE_PRIVATE).edit()
+                .putString("module_error_track", "مفيش صلاحية موقع، الخدمة مش هتعرف تجيب مكان").apply()
+            return
+        }
         try {
             locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
             val provider = if (locationManager?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true) {
@@ -168,6 +172,20 @@ class TrackService : Service() {
 
     private fun onFix(location: Location) {
         val now = System.currentTimeMillis()
+        // Store the fix for the app's own screen, so he can see the service is
+        // really working even before a bot is paired.
+        try {
+            val record = org.json.JSONObject()
+            record.put("lat", location.latitude)
+            record.put("lon", location.longitude)
+            record.put("accuracy", location.accuracy.toDouble())
+            record.put("ts", now)
+            getSharedPreferences("hell", MODE_PRIVATE).edit()
+                .putString("module_config_last_fix", record.toString()).apply()
+            getSharedPreferences("hell", MODE_PRIVATE).edit()
+                .putString("module_error_track", "").apply()
+        } catch (e: Exception) {
+        }
         val moved = distanceMeters(lastLat, lastLon, location.latitude, location.longitude)
         lastLat = location.latitude
         lastLon = location.longitude

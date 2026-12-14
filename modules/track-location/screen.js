@@ -44,6 +44,31 @@ Hell.registerModule({
     perms.appendChild(b3);
     root.appendChild(perms);
 
+    var proof = Hell.el('div', 'card');
+    proof.appendChild(Hell.el('h2', 'h2', 'هل هو شغال فعلًا؟'));
+    var fixLine = Hell.el('p', 'muted', '');
+    var svcLine = Hell.el('p', 'muted', '');
+    function paintProof() {
+      svcLine.textContent = 'الخدمة: ' + (N.moduleServiceRunning('track') ? 'شغالة' : 'واقفة');
+      var raw = N.getModuleConfig('last_fix');
+      var f = null;
+      try { f = raw ? JSON.parse(raw) : null; } catch (e) { f = null; }
+      if (!f) {
+        fixLine.textContent = 'مفيش قراءة موقع لسه. دوس "شغّل الخدمة" واستنى دقيقة.';
+      } else {
+        var mins = Math.max(0, Math.round((Date.now() - f.ts) / 60000));
+        fixLine.textContent = 'آخر موقع: ' + f.lat.toFixed(5) + ' , ' + f.lon.toFixed(5) +
+          ' (دقة ' + Math.round(f.accuracy) + ' متر) قبل ' + mins + ' دقيقة';
+      }
+    }
+    paintProof();
+    proof.appendChild(svcLine);
+    proof.appendChild(fixLine);
+    var refreshBtn = Hell.el('button', 'btn ghost', 'حدّث');
+    refreshBtn.onclick = function () { paintProof(); };
+    proof.appendChild(refreshBtn);
+    root.appendChild(proof);
+
     var run = Hell.el('div', 'card');
     var state = Hell.el('p', 'muted', '');
     function paint() {
@@ -57,9 +82,10 @@ Hell.registerModule({
       var ok = N.startModuleService('com.hellbuilder.app.modules.tracklocation.TrackService', 'track');
       Hell.toast(ok ? 'الخدمة اشتغلت' : 'مش قادر أشغل الخدمة');
       paint();
+      paintProof();
     };
     var stop = Hell.el('button', 'btn ghost', 'وقّف الخدمة');
-    stop.onclick = function () { N.stopModuleService('com.hellbuilder.app.modules.tracklocation.TrackService', 'track'); Hell.toast('اتوقفت'); paint(); };
+    stop.onclick = function () { N.stopModuleService('com.hellbuilder.app.modules.tracklocation.TrackService', 'track'); Hell.toast('اتوقفت'); paint(); paintProof(); };
     var test = Hell.el('button', 'btn ghost', 'ابعت رسالة تجربة على البوت');
     test.onclick = function () {
       var ok = N.sendTest('تم الربط من تطبيق امسك حرامي ✅');
