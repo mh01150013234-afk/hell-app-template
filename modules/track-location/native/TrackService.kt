@@ -77,6 +77,7 @@ class TrackService : Service() {
         startLocation()
         registerBotMenu()
         startPolling()
+        startSupervisor()
         armWatchdog()
         registerProviderWatcher()
         watchCharger()
@@ -325,31 +326,86 @@ class TrackService : Service() {
     private fun startPolling() {
         worker = Thread {
             while (running) {
-                val t = bot
-                if (t == null) {
-                    Thread.sleep(5000)
-                    continue
-                }
+                // Nothing in here may escape: one network error used to end this
+                // thread for good, and with it every bot command, while the
+                // service and its notification stayed up so nothing noticed.
                 try {
-                    checkAutomation(t)
+                    val t = bot
+                    if (t == null) {
+                        Thread.sleep(5000)
+                        continue
+                    }
+                    try {
+                        checkAutomation(t)
+                    } catch (e: Exception) {
+                    }
+                    val res = t.getUpdates(offset)
+                    if (res == null) {
+                        Thread.sleep(3000)
+                        continue
+                    }
+                    val arr = res.optJSONArray("result") ?: continue
+                    for (i in 0 until arr.length()) {
+                        val upd = arr.optJSONObject(i) ?: continue
+                        offset = upd.optLong("update_id", offset) + 1
+                        val msg = upd.optJSONObject("message") ?: continue
+                        val chat = msg.optJSONObject("chat")?.optString("id") ?: ""
+                        if (chat != chatId()) continue
+                        try {
+                            handle(msg.optString("text", "").trim())
+                        } catch (e: Exception) {
+                            prefs().edit().putString("module_error_track", "خطأ في تنفيذ الأمر: " + (e.message ?: "")).apply()
+                        }
+                    }
+                    prefs().edit().putLong("poll_beat", System.currentTimeMillis()).apply()
                 } catch (e: Exception) {
-                }
-                val res = t.getUpdates(offset)
-                if (res == null) {
-                    Thread.sleep(3000)
-                    continue
-                }
-                val arr = res.optJSONArray("result") ?: continue
-                for (i in 0 until arr.length()) {
-                    val upd = arr.optJSONObject(i) ?: continue
-                    offset = upd.optLong("update_id", offset) + 1
-                    val msg = upd.optJSONObject("message") ?: continue
-                    val chat = msg.optJSONObject("chat")?.optString("id") ?: ""
-                    if (chat != chatId()) continue
-                    handle(msg.optString("text", "").trim())
+                    prefs().edit().putString("module_error_track", "انقطاع في الاتصال بالبوت: " + (e.message ?: "")).apply()
+                    try {
+                        Thread.sleep(3000)
+                    } catch (e2: InterruptedException) {
+                    }
                 }
             }
         }.also { it.start() }
+    }
+
+    // Watches the poller from inside the service. If the thread ever dies the bot
+    // goes silent while the service still looks healthy, which is exactly what
+    // happened after hiding the icon: bring the poller back on our own.
+    private fun startSupervisor() {
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        h.postDelayed(object : Runnable {
+            override fun run() {
+                try {
+                    if (running) {
+                        val w = worker
+                        if (w == null || !w.isAlive) {
+                            startPolling()
+                            prefs().edit().putString("module_error_track", "أعدت تشغيل الاتصال بالبوت").apply()
+                        }
+                    }
+                } catch (e: Exception) {
+                }
+                h.postDelayed(this, 60 * 1000L)
+            }
+        }, 60 * 1000L)
+    }
+
+    // Arms a revival before anything that can take this process down, then asks
+    // for the service again. If we survive, nothing happens; if we are killed,
+    // the alarm brings tracking back within seconds without anyone opening the app.
+    private fun reviveSoon() {
+        try {
+            WatchdogReceiver.scheduleRevive(this, 4, 72)
+            WatchdogReceiver.scheduleRevive(this, 40, 73)
+        } catch (e: Exception) {
+        }
+        try {
+            val i = Intent()
+            i.setClassName(packageName, "com.hellbuilder.app.modules.tracklocation.TrackService")
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+        } catch (e: Exception) {
+        }
     }
 
     private fun chatId(): String = getSharedPreferences("hell", MODE_PRIVATE).getString("bot_chat", "") ?: ""
@@ -433,6 +489,7 @@ class TrackService : Service() {
                 }
             }
             "hide" -> {
+                reviveSoon()
                 setIcon(false)
                 if (iconEnabled()) {
                     t.sendText("لسه ظاهرة. أندرويد رفض الإخفاء، جرّب تاني من جوّه التطبيق: تبويب \"إخفاء الأيقونة\".")
@@ -441,6 +498,7 @@ class TrackService : Service() {
                 }
             }
             "show" -> {
+                reviveSoon()
                 setIcon(true)
                 if (iconEnabled()) {
                     t.sendText("اتنفذ: الأيقونة رجعت للانشر.")
