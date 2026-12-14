@@ -44,6 +44,32 @@ Hell.registerModule({
     perms.appendChild(b3);
     root.appendChild(perms);
 
+    // Keep-alive: the one thing that decides whether a background service lives
+    // on a Samsung phone is the battery-optimization exemption plus Samsung's own
+    // "Never sleeping apps" list.
+    var keep = Hell.el('div', 'card');
+    keep.appendChild(Hell.el('h2', 'h2', 'خلي النظام يسيب التطبيق شغال'));
+    var keepState = Hell.el('p', 'muted', '');
+    function paintKeep() {
+      var ok = false;
+      try { ok = N.batteryExempt(); } catch (e) { ok = false; }
+      keepState.textContent = ok ? '✅ التطبيق مستثنى من توفير الطاقة.' : '❌ التطبيق لسه تحت توفير الطاقة، والنظام ممكن يوقفه في أي وقت.';
+    }
+    paintKeep();
+    keep.appendChild(keepState);
+    var exempt = Hell.el('button', 'btn big', 'استثني التطبيق من توفير الطاقة');
+    exempt.onclick = function () {
+      N.requestBatteryExempt();
+      setTimeout(paintKeep, 2500);
+    };
+    keep.appendChild(exempt);
+    keep.appendChild(Hell.el('p', 'muted', 'على سامسونج كمان: الإعدادات ← العناية بالبطارية ← حدود استخدام البطارية ← التطبيقات اللي مبتنامش ← ضيف "امسك حرامي". ومن الإعدادات ← التطبيقات ← امسك حرامي ← البطارية ← "غير مقيد".'));
+    keep.appendChild(Hell.el('p', 'muted', 'حتى مع ده، لو النظام وقّف الخدمة، فيه منبه كل ربع ساعة بيبعتلك على البوت رسالة إن التتبع وقف وآخر موقع معروف.'));
+    var recheck = Hell.el('button', 'btn ghost', 'اتأكد تاني');
+    recheck.onclick = paintKeep;
+    keep.appendChild(recheck);
+    root.appendChild(keep);
+
     var proof = Hell.el('div', 'card');
     proof.appendChild(Hell.el('h2', 'h2', 'هل هو شغال فعلًا؟'));
     var fixLine = Hell.el('p', 'muted', '');

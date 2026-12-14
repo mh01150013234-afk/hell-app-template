@@ -77,6 +77,8 @@ class TrackService : Service() {
         startLocation()
         registerBotMenu()
         startPolling()
+        armWatchdog()
+        getSharedPreferences("hell", MODE_PRIVATE).edit().putLong("track_beat", System.currentTimeMillis()).apply()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -146,6 +148,13 @@ class TrackService : Service() {
             .build()
     }
 
+    private fun armWatchdog() {
+        try {
+            WatchdogReceiver.schedule(this)
+        } catch (e: Exception) {
+        }
+    }
+
     private fun startAsForeground() {
         try {
             if (Build.VERSION.SDK_INT >= 29) {
@@ -202,6 +211,13 @@ class TrackService : Service() {
         val moved = distanceMeters(lastLat, lastLon, location.latitude, location.longitude)
         lastLat = location.latitude
         lastLon = location.longitude
+        // Heartbeat for the watchdog alarm, and the last fix it can report if
+        // this service is killed before it can say anything itself.
+        getSharedPreferences("hell", MODE_PRIVATE).edit()
+            .putLong("track_beat", now)
+            .putString("last_lat", location.latitude.toString())
+            .putString("last_lon", location.longitude.toString())
+            .apply()
         if (now - lastSent < 120000 && moved < 40) return
         lastSent = now
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(now))

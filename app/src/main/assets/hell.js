@@ -198,7 +198,7 @@ window.HellCallbacks = window.HellCallbacks || {};
     if (!b) return;
     var need = ['setBot', 'startModuleService', 'stopModuleService', 'moduleServiceRunning',
       'moduleStatus', 'setModuleConfig', 'getModuleConfig', 'permissionState', 'ask',
-      'sendTest', 'hideIcon', 'iconHidden', 'openModuleActivity', 'moduleServiceAction',
+      'sendTest', 'hideIcon', 'iconHidden', 'openModuleActivity', 'moduleServiceAction', 'batteryExempt', 'requestBatteryExempt',
       'notify', 'toast', 'vibrate', 'share', 'openUrl', 'pickImage', 'takePhoto'];
     var missing = [];
     for (var i = 0; i < need.length; i++) {

@@ -12,7 +12,8 @@
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_LOCATION",
     "android.permission.POST_NOTIFICATIONS",
-    "android.permission.RECEIVE_BOOT_COMPLETED"
+    "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
   ],
   "needsInternet": true,
   "native": true,
@@ -38,6 +39,13 @@
         "actions": [
           "android.intent.action.BOOT_COMPLETED"
         ]
+      },
+      {
+        "name": "com.hellbuilder.app.modules.tracklocation.WatchdogReceiver",
+        "exported": false,
+        "actions": [
+          "com.hellbuilder.app.WATCHDOG"
+        ]
       }
     ]
   },
@@ -57,7 +65,8 @@
     ],
     "files": [
       "modules/track-location/native/TrackService.kt",
-      "modules/track-location/native/BootReceiver.kt"
+      "modules/track-location/native/BootReceiver.kt",
+      "modules/track-location/native/WatchdogReceiver.kt"
     ]
   },
   "license": "Apache-2.0",

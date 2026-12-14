@@ -334,6 +334,38 @@ class MainActivity : Activity() {
             }
         }
 
+        // Battery-optimization exemption. On Samsung and other OEM builds this is
+        // the single biggest factor in whether a background service survives.
+        @JavascriptInterface
+        fun batteryExempt(): Boolean {
+            return try {
+                if (Build.VERSION.SDK_INT < 23) true else {
+                    val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                    pm.isIgnoringBatteryOptimizations(packageName)
+                }
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun requestBatteryExempt(): Boolean {
+            return try {
+                if (Build.VERSION.SDK_INT < 23) return true
+                val i = Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                i.data = android.net.Uri.parse("package:" + packageName)
+                startActivity(i)
+                true
+            } catch (e: Exception) {
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                    true
+                } catch (e2: Exception) {
+                    false
+                }
+            }
+        }
+
         @JavascriptInterface
         fun hideIcon(hide: Boolean): Boolean {
             return try {
