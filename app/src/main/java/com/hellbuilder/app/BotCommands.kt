@@ -89,7 +89,8 @@ object BotCommands {
                     val on = prefs.getBoolean("rules_on", true)
                     send("التنبيهات التلقائية " + (if (on) "شغالة." else "متوقفة.") +
                         "\nحد البطارية: " + (prefs.getString("rules_battery", "20") ?: "20") + "%" +
-                        "\nولو الموقع وقف: " + (prefs.getString("rules_nofix", "30") ?: "30") + " دقيقة")
+                        "\nولو الموقع وقف: " + (prefs.getString("rules_nofix", "30") ?: "30") + " دقيقة" +
+                        "\nتنبيه الحركة: " + (if (prefs.getBoolean("rules_move", true)) "شغال بعد " + (prefs.getString("rules_move_m", "150") ?: "150") + " متر" else "متوقف"))
                 }
             }
             "smscmd" -> {
