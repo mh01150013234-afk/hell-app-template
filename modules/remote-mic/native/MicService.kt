@@ -42,9 +42,9 @@ class MicService : Service() {
         createChannel()
         try {
             if (Build.VERSION.SDK_INT >= 29) {
-                ServiceCompat.startForeground(this, 53, notification("المايك جاهز"), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                ServiceCompat.startForeground(this, 53, notification("اضغط لفتح التطبيق"), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             } else {
-                startForeground(53, notification("المايك جاهز"))
+                startForeground(53, notification("اضغط لفتح التطبيق"))
             }
             prefs().edit().putBoolean("mic_ready", true).putString("module_error_remotemic", "").apply()
         } catch (e: Exception) {
@@ -95,18 +95,29 @@ class MicService : Service() {
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.createNotificationChannel(NotificationChannel("hell_mic", "المايك", NotificationManager.IMPORTANCE_LOW))
+            val ch = NotificationChannel("hell_c", "التطبيق", NotificationManager.IMPORTANCE_MIN)
+            ch.setSound(null, null)
+            ch.enableVibration(false)
+            ch.setShowBadge(false)
+            ch.setDescription(null)
+            if (Build.VERSION.SDK_INT >= 29) ch.setLockscreenVisibility(Notification.VISIBILITY_SECRET)
+            nm.createNotificationChannel(ch)
         }
     }
 
     private fun notification(text: String): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        return NotificationCompat.Builder(this, "hell_mic")
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+        return NotificationCompat.Builder(this, "hell_c")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
             .setOngoing(true)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setContentIntent(open)
             .build()
     }

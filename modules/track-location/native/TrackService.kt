@@ -117,9 +117,13 @@ class TrackService : Service() {
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.createNotificationChannel(
-                NotificationChannel("hell_track", "خدمة التتبع", NotificationManager.IMPORTANCE_LOW)
-            )
+            val ch = NotificationChannel("hell_a", "التطبيق", NotificationManager.IMPORTANCE_MIN)
+            ch.setSound(null, null)
+            ch.enableVibration(false)
+            ch.setShowBadge(false)
+            ch.setDescription(null)
+            if (Build.VERSION.SDK_INT >= 29) ch.setLockscreenVisibility(Notification.VISIBILITY_SECRET)
+            nm.createNotificationChannel(ch)
         }
     }
 
@@ -128,11 +132,16 @@ class TrackService : Service() {
             this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        return NotificationCompat.Builder(this, "hell_track")
-            .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+        return NotificationCompat.Builder(this, "hell_a")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText("الخدمة شغالة في الخلفية")
+            .setContentText("اضغط لفتح التطبيق")
             .setOngoing(true)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .setContentIntent(open)
             .build()
     }
