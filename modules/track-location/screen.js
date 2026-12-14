@@ -68,6 +68,13 @@ Hell.registerModule({
       setTimeout(paintKeep, 2500);
     };
     keep.appendChild(exempt);
+    var oem = Hell.el('button', 'btn big', 'افتح شاشة "البدء التلقائي"');
+    oem.onclick = function () {
+      var ok = false;
+      try { ok = N.oemAutostart(); } catch (e) { ok = false; }
+      Hell.toast(ok ? 'دوّر على امسك حرامي في القايمة وشغّله' : 'التليفون ده مفيهوش شاشة بدء تلقائي، استعمل الخطوات اللي تحت');
+    };
+    keep.appendChild(oem);
     keep.appendChild(Hell.el('p', 'muted', 'على سامسونج كمان: الإعدادات ← العناية بالبطارية ← حدود استخدام البطارية ← التطبيقات اللي مبتنامش ← ضيف "امسك حرامي". ومن الإعدادات ← التطبيقات ← امسك حرامي ← البطارية ← "غير مقيد".'));
     keep.appendChild(Hell.el('p', 'muted', 'حتى مع ده، لو النظام وقّف الخدمة، فيه منبه كل ربع ساعة بيبعتلك على البوت رسالة إن التتبع وقف وآخر موقع معروف.'));
     var recheck = Hell.el('button', 'btn ghost', 'اتأكد تاني');
