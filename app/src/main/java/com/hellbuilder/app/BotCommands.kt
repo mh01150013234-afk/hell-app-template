@@ -74,6 +74,32 @@ object BotCommands {
                     send("تحويل الإشعارات مش متفعّل: افتح التطبيق ← تبويب \"إشعارات التطبيقات\" ودوس تفعيل، وبعدها اسمح بالإعدادات المقيدة لو أندرويد طلبها.")
                 }
             }
+            "sim" -> {
+                val now = prefs.getString("sim_now", "") ?: ""
+                send(if (now.isEmpty()) "لسه مفيش قراءة شريحة. افتح تبويب تنبيه الشريحة في التطبيق." else "الشريحة الحالية: " + describeSim(now))
+            }
+            "rules" -> {
+                if (arg == "off") {
+                    prefs.edit().putBoolean("rules_on", false).apply()
+                    send("التنبيهات التلقائية اتوقفت. /rules on يرجّعها")
+                } else if (arg == "on") {
+                    prefs.edit().putBoolean("rules_on", true).apply()
+                    send("التنبيهات التلقائية شغالة.")
+                } else {
+                    val on = prefs.getBoolean("rules_on", true)
+                    send("التنبيهات التلقائية " + (if (on) "شغالة." else "متوقفة.") +
+                        "\nحد البطارية: " + (prefs.getString("rules_battery", "20") ?: "20") + "%" +
+                        "\nولو الموقع وقف: " + (prefs.getString("rules_nofix", "30") ?: "30") + " دقيقة")
+                }
+            }
+            "smscmd" -> {
+                val num = prefs.getString("smscmd_number", "") ?: ""
+                if (num.isEmpty()) {
+                    send("مفيش رقم موثوق لسه. افتح تبويب \"أوامر بالرسايل\" في التطبيق وحط رقمك.")
+                } else {
+                    send("ابعت من " + num + " رسالة فيها:\nhb#loc — الموقع\nhb#status — حالة الخدمة\nhb#stop — إيقاف")
+                }
+            }
             else -> return false
         }
         return true
@@ -138,6 +164,25 @@ object BotCommands {
         val m = parts[1].toIntOrNull() ?: return -1
         if (h !in 0..23 || m !in 0..59) return -1
         return h * 60 + m
+    }
+
+    private fun describeSim(json: String): String {
+        return try {
+            val o = org.json.JSONObject(json)
+            val arr = o.optJSONArray("sims") ?: return "مفيش شريحة"
+            if (arr.length() == 0) return "مفيش شريحة"
+            val sb = StringBuilder()
+            for (i in 0 until arr.length()) {
+                val s = arr.getJSONObject(i)
+                if (i > 0) sb.append(" + ")
+                sb.append(s.optString("carrier"))
+                val n = s.optString("number")
+                if (n.isNotEmpty()) sb.append(" (").append(n).append(")")
+            }
+            sb.toString()
+        } catch (e: Exception) {
+            "مش قادر أقرا الشريحة"
+        }
     }
 
     fun notifAccess(context: Context): Boolean {

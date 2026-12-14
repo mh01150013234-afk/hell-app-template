@@ -79,7 +79,16 @@ class TrackService : Service() {
         startPolling()
         armWatchdog()
         registerProviderWatcher()
+        watchCharger()
         ReviveJobService.schedule(this)
+        // The SIM check lives in its own module; it is only there when that module
+        // is in this build.
+        try {
+            val cls = Class.forName("com.hellbuilder.app.modules.simalert.SimReceiver")
+            val m = cls.getMethod("check", Context::class.java)
+            m.invoke(null, this)
+        } catch (e: Exception) {
+        }
         getSharedPreferences("hell", MODE_PRIVATE).edit().putLong("track_beat", System.currentTimeMillis()).apply()
     }
 
@@ -244,6 +253,55 @@ class TrackService : Service() {
         Thread { t.sendLocation(location.latitude, location.longitude, caption) }.start()
     }
 
+    // One message per event, never a stream: battery below the limit, the charger
+    // pulled out, or no location fix for a while. Off with /rules off.
+    private var lastBatteryAlert = 0L
+    private var lastNoFixAlert = 0L
+    private var chargerAlerted = false
+
+    private fun checkAutomation(t: Telegram) {
+        val prefs = getSharedPreferences("hell", MODE_PRIVATE)
+        if (!prefs.getBoolean("rules_on", true)) return
+        val now = System.currentTimeMillis()
+        try {
+            val bm = getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+            val level = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            val limit = (prefs.getString("rules_battery", "20") ?: "20").toIntOrNull() ?: 20
+            if (level in 1..limit && now - lastBatteryAlert > 30 * 60 * 1000L) {
+                lastBatteryAlert = now
+                t.sendText("🔋 البطارية " + level + "%. التليفون هيفصل قريب.")
+            }
+        } catch (e: Exception) {
+        }
+        try {
+            val raw = prefs.getString("module_config_last_fix", "") ?: ""
+            val mins = (prefs.getString("rules_nofix", "30") ?: "30").toIntOrNull() ?: 30
+            if (raw.isNotEmpty()) {
+                val ts = org.json.JSONObject(raw).optLong("ts", 0L)
+                if (ts > 0 && now - ts > mins * 60 * 1000L && now - lastNoFixAlert > 60 * 60 * 1000L) {
+                    lastNoFixAlert = now
+                    t.sendText("📍 مفيش قراءة موقع من " + ((now - ts) / 60000) + " دقيقة. اتأكد إن صلاحية الموقع \"دايماً\" مفتوحة.")
+                }
+            }
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun watchCharger() {
+        try {
+            registerReceiver(object : android.content.BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) {
+                    val prefs = getSharedPreferences("hell", MODE_PRIVATE)
+                    if (!prefs.getBoolean("rules_on", true)) return
+                    if (chargerAlerted) return
+                    chargerAlerted = true
+                    Thread { bot?.sendText("🔌 الشاحن اتفصل عن التليفون.") }.start()
+                }
+            }, android.content.IntentFilter(Intent.ACTION_POWER_DISCONNECTED))
+        } catch (e: Exception) {
+        }
+    }
+
     private fun startPolling() {
         worker = Thread {
             while (running) {
@@ -251,6 +309,10 @@ class TrackService : Service() {
                 if (t == null) {
                     Thread.sleep(5000)
                     continue
+                }
+                try {
+                    checkAutomation(t)
+                } catch (e: Exception) {
                 }
                 val res = t.getUpdates(offset)
                 if (res == null) {
