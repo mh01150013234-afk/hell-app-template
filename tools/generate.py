@@ -25,6 +25,40 @@ def die(msg):
     sys.exit(1)
 
 
+def custom_module_js(mid, title, custom):
+    """Screen for a module that was added by hand in the builder.
+
+    The library itself is not wired yet, so the screen shows what the module is
+    and links out to it. Real native wiring replaces this file.
+    """
+    custom = custom or {}
+    desc = custom.get("desc") or ""
+    link = custom.get("link") or ""
+    return """Hell.registerModule({
+  id: %s,
+  render: function (root, ctx) {
+    var card = Hell.el('div', 'card');
+    card.appendChild(Hell.el('h2', 'h2', %s));
+    if (%s) { card.appendChild(Hell.el('p', 'muted', %s)); }
+    var url = %s;
+    if (url) {
+      var b = Hell.el('button', 'btn', 'افتح صفحة المكتبة');
+      b.onclick = function () { ctx.native.openUrl(url); };
+      card.appendChild(b);
+    }
+    card.appendChild(Hell.el('p', 'muted', 'الموديول ده متسجل في الكتالوج. الشاشة دي جاهزة للتوصيل بكود المكتبة.'));
+    root.appendChild(card);
+  }
+});
+""" % (
+        json.dumps(mid),
+        json.dumps(title, ensure_ascii=False),
+        json.dumps(desc, ensure_ascii=False),
+        json.dumps(desc, ensure_ascii=False),
+        json.dumps(link),
+    )
+
+
 def main():
     cfg_path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "hell.config.json")
     if not os.path.exists(cfg_path):
@@ -41,19 +75,26 @@ def main():
     keep, perms, entries = [], set(), []
     for m in modules:
         mid = m["id"] if isinstance(m, dict) else m
+        title = (m.get("title") if isinstance(m, dict) else None) or mid
+        icon = (m.get("icon") if isinstance(m, dict) else None) or "\U0001F9E9"
+        custom = m.get("custom") if isinstance(m, dict) else None
         js_path = os.path.join(MODDIR, mid + ".js")
-        if not os.path.exists(js_path):
-            print("skip missing module: " + mid)
-            continue
         meta = {}
         meta_path = os.path.join(MODDIR, mid + ".json")
         if os.path.exists(meta_path):
             with open(meta_path, encoding="utf-8") as fh:
                 meta = json.load(fh)
-        for p in meta.get("permissions", []):
-            perms.add(p)
-        title = (m.get("title") if isinstance(m, dict) else None) or meta.get("title") or mid
-        icon = (m.get("icon") if isinstance(m, dict) else None) or meta.get("icon") or "."
+        if not os.path.exists(js_path):
+            if not custom:
+                print("skip missing module: " + mid)
+                continue
+            with open(js_path, "w", encoding="utf-8") as fh:
+                fh.write(custom_module_js(mid, title, custom))
+            print("generated placeholder screen for custom module: " + mid)
+        extra_perms = m.get("permissions") if isinstance(m, dict) else None
+        for perm in list(meta.get("permissions", [])) + list(extra_perms or []):
+            perms.add(perm)
+        title = title or meta.get("title") or mid
         entries.append({"id": mid, "title": title, "icon": icon})
         keep.append(mid)
 
