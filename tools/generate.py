@@ -236,6 +236,9 @@ def main():
                 attrs.append('android:process="%s"' % c["process"])
             if c.get("permission"):
                 attrs.append('android:permission="%s"' % c["permission"])
+            for flag in ("directBootAware", "defaultToDeviceProtectedStorage"):
+                if c.get(flag):
+                    attrs.append('android:%s="true"' % flag)
             actions = c.get("actions") or []
             data_el = c.get("data") or {}
             if actions:

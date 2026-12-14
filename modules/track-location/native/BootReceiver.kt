@@ -19,7 +19,8 @@ class BootReceiver : BroadcastReceiver() {
         if (action != Intent.ACTION_BOOT_COMPLETED &&
             action != "android.intent.action.USER_PRESENT" &&
             action != "android.intent.action.PACKAGE_RESTARTED" &&
-            action != Intent.ACTION_MY_PACKAGE_REPLACED
+            action != Intent.ACTION_MY_PACKAGE_REPLACED &&
+            action != "android.intent.action.LOCKED_BOOT_COMPLETED"
         ) return
         val prefs = context.getSharedPreferences("hell", Context.MODE_PRIVATE)
         val items = listOf(

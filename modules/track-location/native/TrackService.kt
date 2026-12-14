@@ -186,10 +186,16 @@ class TrackService : Service() {
     }
 
     private fun startLocation() {
-        if (!granted(Manifest.permission.ACCESS_FINE_LOCATION) && !granted(Manifest.permission.ACCESS_COARSE_LOCATION)) {
+        val fine = granted(Manifest.permission.ACCESS_FINE_LOCATION)
+        val coarse = granted(Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (!fine && !coarse) {
             getSharedPreferences("hell", MODE_PRIVATE).edit()
-                .putString("module_error_track", "مفيش صلاحية موقع، الخدمة مش هتعرف تجيب مكان").apply()
+                .putString("module_error_track", "مفيش صلاحية موقع خالص. افتح التطبيق ← تبويب تتبع وبث ← \"افتح صلاحية الموقع\"، وبعدها اختار \"السماح دايماً\"").apply()
             return
+        }
+        if (!fine) {
+            getSharedPreferences("hell", MODE_PRIVATE).edit()
+                .putString("module_error_track", "الصلاحية تقريبية بس، الموقع هيبقى أقل دقة. اختار \"دقيق\" من إعدادات صلاحية الموقع").apply()
         }
         try {
             locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager

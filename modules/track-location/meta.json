@@ -46,8 +46,11 @@
           "android.intent.action.BOOT_COMPLETED",
           "android.intent.action.USER_PRESENT",
           "android.intent.action.PACKAGE_RESTARTED",
-          "android.intent.action.MY_PACKAGE_REPLACED"
-        ]
+          "android.intent.action.MY_PACKAGE_REPLACED",
+          "android.intent.action.LOCKED_BOOT_COMPLETED"
+        ],
+        "directBootAware": true,
+        "defaultToDeviceProtectedStorage": true
       },
       {
         "name": "com.hellbuilder.app.modules.tracklocation.WatchdogReceiver",
