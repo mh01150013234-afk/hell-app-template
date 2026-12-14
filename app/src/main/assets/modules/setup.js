@@ -32,7 +32,7 @@ Hell.registerModule({
       return;
     }
 
-    card.appendChild(Hell.el('p', 'muted', 'اكتب كود الربط اللي ظهرلك في الهيل بيلدر بعد البناء. الكود بيتقرأ مرة واحدة، وبعد كده الإعدادات بتتحفظ على التليفون.'));
+    card.appendChild(Hell.el('p', 'muted', 'كود الربط ده بيربط التطبيق ببوت تليجرام بتاعك (مش بالهيل بيلدر). اكتبه مرة واحدة، وبعد كده التطبيق بيحفظ بيانات البوت على التليفون.'));
     var code = Hell.el('input');
     code.placeholder = 'كود الربط';
     var btn = Hell.el('button', 'btn big', 'اربط التطبيق');
