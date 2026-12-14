@@ -35,6 +35,21 @@ class MicService : Service() {
             return START_NOT_STICKY
         }
         if (action == "capture" || action == "record") {
+            // Android mutes the microphone for an app in the background unless it
+            // holds a microphone foreground service. Promote before recording, so a
+            // recording started after the prepared service died is not silent.
+            createChannel()
+            try {
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ServiceCompat.startForeground(this, com.hellbuilder.app.Notif.ID, notification(""), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                } else {
+                    startForeground(com.hellbuilder.app.Notif.ID, notification(""))
+                }
+                prefs().edit().putBoolean("mic_ready", true).putString("module_error_remotemic", "").apply()
+                markReady(true)
+            } catch (e: Exception) {
+                prefs().edit().putString("module_error_remotemic", "مش قادر أخلّي الخدمة في المقدمة: " + (e.message ?: "")).apply()
+            }
             Thread { captureAndSend() }.start()
             return START_STICKY
         }
@@ -79,6 +94,7 @@ class MicService : Service() {
     private val beatTick = object : Runnable {
         override fun run() {
             prefs().edit().putLong("mic_beat", System.currentTimeMillis()).apply()
+            markReady(true)
             handler.postDelayed(this, 3 * 60 * 1000L)
         }
     }
