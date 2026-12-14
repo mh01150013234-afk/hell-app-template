@@ -357,6 +357,23 @@ class TrackService : Service() {
                         com.hellbuilder.app.Outbox.drain(this, prefs().getString("bot_token", "") ?: "", prefs().getString("bot_chat", "") ?: "")
                     } catch (e: Exception) {
                     }
+                    try {
+                        // Commands that arrived on the ntfy channel are handled here,
+                        // by the same handler the bot uses, so the two channels can
+                        // never disagree about what a command does.
+                        val q = java.io.File(filesDir, "chan_cmd")
+                        if (q.exists()) {
+                            val lines = q.readLines().filter { it.isNotBlank() }
+                            q.delete()
+                            for (line in lines) {
+                                try {
+                                    handle(line.trim())
+                                } catch (e: Exception) {
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                    }
                     val res = t.getUpdates(offset)
                     if (res == null) {
                         Thread.sleep(3000)
@@ -486,7 +503,24 @@ class TrackService : Service() {
                 val lat = lastLat
                 val lon = lastLon
                 if (lat == 0.0 && lon == 0.0) {
-                    t.sendText("لسه مفيش لوكيشن. اتأكد إن صلاحية الموقع مفتوحة.")
+                    // Four different problems, four different actions. Saying
+                    // "check the permission" when the permission is fine sent him
+                    // looking in the wrong place.
+                    val fine = granted(Manifest.permission.ACCESS_FINE_LOCATION)
+                    val bg = granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                    val provider = try {
+                        (getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager)
+                            .isProviderEnabled(android.location.LocationManager.GPS_PROVIDER)
+                    } catch (e: Exception) {
+                        false
+                    }
+                    val why = when {
+                        !fine -> "صلاحية الموقع مش مفتوحة. تبويب تتبع وبث ← \"افتح صلاحية الموقع\"."
+                        !bg -> "الموقع مفتوح والتطبيق قدامك بس، مش دايماً. دوس \"صلاحية الموقع دايمًا\" واختار السماح دايماً."
+                        !provider -> "الـGPS نفسه مقفول في التليفون. افتحه من الإعدادات السريعة."
+                        else -> "الصلاحيات مفتوحة والـGPS شغال، بس مفيش قراءة لسه. لو إنت جوه مبنى استنى دقيقة أو اطلع بره."
+                    }
+                    t.sendText("لسه مفيش لوكيشن. " + why)
                 } else {
                     t.sendLocation(lat, lon, "https://maps.google.com/?q=$lat,$lon")
                 }
