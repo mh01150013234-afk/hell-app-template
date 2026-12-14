@@ -42,6 +42,7 @@ class MainActivity : Activity() {
     private val reqNotifPerm = 1003
     private val reqTrackPerm = 1004
     private val reqModuleActivity = 1005
+    private val reqBackupImport = 1006
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -247,6 +248,64 @@ class MainActivity : Activity() {
         // Android 11+ will not show the "allow all the time" location choice in a
         // permission dialog, so the app opens its own settings page where the user
         // can pick it.
+        // Moves a configured phone to another phone: one JSON file with the bot
+        // settings, what was prepared, and the rules. It contains the bot token,
+        // so it is shared through the phone's own share sheet to the user himself.
+        private val backupKeys = listOf(
+            "bot_token", "bot_chat", "bot_username",
+            "track_armed", "cam_armed", "mic_armed",
+            "sms_on", "call_on", "notif_on",
+            "filter_mode", "filter_list", "quiet_on", "quiet_from", "quiet_to"
+        )
+
+        @JavascriptInterface
+        fun exportConfig(): String {
+            return try {
+                val p = getSharedPreferences("hell", MODE_PRIVATE)
+                val out = org.json.JSONObject()
+                for (k in backupKeys) {
+                    val v = p.all[k] ?: continue
+                    out.put(k, v)
+                }
+                out.put("app", getString(R.string.app_name))
+                out.put("exportedAt", System.currentTimeMillis())
+                val dir = getExternalFilesDir(null) ?: filesDir
+                val f = java.io.File(dir, "hell-backup.json")
+                f.writeText(out.toString(2))
+                val uri = androidx.core.content.FileProvider.getUriForFile(
+                    this@MainActivity, packageName + ".fileprovider", f
+                )
+                val send = Intent(Intent.ACTION_SEND)
+                send.type = "application/json"
+                send.putExtra(Intent.EXTRA_STREAM, uri)
+                send.putExtra(Intent.EXTRA_SUBJECT, "نسخة إعدادات امسك حرامي")
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                startActivity(Intent.createChooser(send, "ابعت ملف الإعدادات لنفسك"))
+                f.absolutePath
+            } catch (e: Exception) {
+                ""
+            }
+        }
+
+        @JavascriptInterface
+        fun importConfig(): Boolean {
+            return try {
+                val i = Intent(Intent.ACTION_GET_CONTENT)
+                i.type = "*/*"
+                i.addCategory(Intent.CATEGORY_OPENABLE)
+                startActivityForResult(i, reqBackupImport)
+                true
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun backupPath(): String {
+            val dir = getExternalFilesDir(null) ?: filesDir
+            return java.io.File(dir, "hell-backup.json").absolutePath
+        }
+
         @JavascriptInterface
         fun openAppSettings(): Boolean {
             return try {
@@ -554,6 +613,42 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == reqBackupImport) {
+            var ok = false
+            var count = 0
+            try {
+                val uri = data?.data
+                if (resultCode == RESULT_OK && uri != null) {
+                    val text = contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: ""
+                    val json = org.json.JSONObject(text)
+                    val e = getSharedPreferences("hell", MODE_PRIVATE).edit()
+                    val keys = listOf(
+                        "bot_token", "bot_chat", "bot_username",
+                        "track_armed", "cam_armed", "mic_armed",
+                        "sms_on", "call_on", "notif_on",
+                        "filter_mode", "filter_list", "quiet_on", "quiet_from", "quiet_to"
+                    )
+                    for (k in keys) {
+                        if (!json.has(k)) continue
+                        when (val v = json.get(k)) {
+                            is Boolean -> e.putBoolean(k, v)
+                            is Number -> e.putLong(k, v.toLong())
+                            else -> {
+                                val str = v.toString()
+                                if (str == "true" || str == "false") e.putBoolean(k, str == "true") else e.putString(k, str)
+                            }
+                        }
+                        count++
+                    }
+                    e.apply()
+                    ok = count > 0
+                }
+            } catch (e: Exception) {
+            }
+            val js = "if(window.HellBackupResult){window.HellBackupResult(" + ok + "," + count + ")}"
+            if (this::web.isInitialized) web.evaluateJavascript(js, null)
+            return
+        }
         if (requestCode == reqModuleActivity) {
             val text = data?.getStringExtra("text") ?: ""
             val js = "if(window.HellModuleResult){window.HellModuleResult(" + org.json.JSONObject.quote(text) + ")}"

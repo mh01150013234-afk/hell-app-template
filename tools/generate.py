@@ -332,7 +332,7 @@ def main():
     BRIDGE_METHODS = [
         "setBot", "startModuleService", "stopModuleService", "moduleServiceRunning",
         "moduleStatus", "setModuleConfig", "getModuleConfig", "permissionState", "ask",
-        "sendTest", "hideIcon", "iconHidden", "openModuleActivity", "moduleServiceAction", "batteryExempt", "requestBatteryExempt", "armedState", "prefGet", "prefSet", "notificationAccess", "openNotificationAccess", "batteryState", "openAppSettings",
+        "sendTest", "hideIcon", "iconHidden", "openModuleActivity", "moduleServiceAction", "batteryExempt", "requestBatteryExempt", "armedState", "prefGet", "prefSet", "notificationAccess", "openNotificationAccess", "batteryState", "openAppSettings", "exportConfig", "importConfig", "backupPath",
         "notify", "toast", "vibrate", "share", "openUrl", "pickImage", "takePhoto"
     ]
     try:

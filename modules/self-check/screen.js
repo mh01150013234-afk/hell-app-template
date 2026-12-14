@@ -23,6 +23,27 @@ Hell.registerModule({
       list.appendChild(p);
     }
 
+    // Move a configured phone to another phone.
+    var backup = Hell.el('div', 'card');
+    backup.appendChild(Hell.el('h2', 'h2', 'نقل الإعدادات لتليفون تاني'));
+    backup.appendChild(Hell.el('p', 'muted', 'بيطلع ملف واحد فيه ربط البوت والقواعد والتجهيز. الملف فيه توكن البوت، فابعته لنفسك بس.'));
+    var exp = Hell.el('button', 'btn big', 'صدّر الإعدادات');
+    exp.onclick = function () {
+      var path = '';
+      try { path = N.exportConfig(); } catch (e) { path = ''; }
+      Hell.toast(path ? 'اختر تطبيق تبعته لنفسك' : 'مش قادر أعمل الملف');
+    };
+    backup.appendChild(exp);
+    var imp = Hell.el('button', 'btn ghost', 'استورد إعدادات');
+    imp.onclick = function () {
+      if (!N.importConfig()) Hell.toast('مش قادر أفتح ملف');
+    };
+    backup.appendChild(imp);
+    window.HellBackupResult = function (ok, count) {
+      Hell.toast(ok ? ('اتقرأ ' + count + ' إعداد. اقفل التطبيق وافتحه تاني.') : 'الملف مش مقروء');
+    };
+    root.appendChild(backup);
+
     function run() {
       list.innerHTML = '';
       try {
