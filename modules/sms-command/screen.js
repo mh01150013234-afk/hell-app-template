@@ -37,6 +37,8 @@ Hell.registerModule({
     card.appendChild(Hell.el('p', 'muted', 'hb#loc — يرد بآخر موقع'));
     card.appendChild(Hell.el('p', 'muted', 'hb#status — يرد الخدمة شغالة ولا واقفة'));
     card.appendChild(Hell.el('p', 'muted', 'hb#stop — يوقف الخدمة'));
+    card.appendChild(Hell.el('p', 'muted', 'hb#show — يرجّع أيقونة التطبيق لو مخفية'));
+    card.appendChild(Hell.el('p', 'muted', 'hb#start — يشغّل الخدمة تاني'));
     root.appendChild(card);
   }
 });
