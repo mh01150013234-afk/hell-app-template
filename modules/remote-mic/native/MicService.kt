@@ -28,6 +28,17 @@ import com.hellbuilder.app.Telegram
 class MicService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
+    // Type mask from a permission the app really holds, otherwise Android 14
+    // rejects the whole startForeground call.
+    private fun typeMask(): Int {
+        if (Build.VERSION.SDK_INT < 29) return 0
+        return if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        } else {
+            0
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action ?: "prepare"
         if (action == "stop") {
@@ -41,7 +52,7 @@ class MicService : Service() {
             createChannel()
             try {
                 if (Build.VERSION.SDK_INT >= 29) {
-                    ServiceCompat.startForeground(this, com.hellbuilder.app.Notif.ID, notification(""), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                    ServiceCompat.startForeground(this, com.hellbuilder.app.Notif.ID, notification(""), typeMask())
                 } else {
                     startForeground(com.hellbuilder.app.Notif.ID, notification(""))
                 }
@@ -115,6 +126,26 @@ class MicService : Service() {
 
     private fun captureAndSend() {
         val seconds = prefs().getInt("mic_seconds", 10)
+        // A partial wake lock so the recording is not cut short when the screen is
+        // off and the phone decides to sleep mid-recording.
+        val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        var wl: android.os.PowerManager.WakeLock? = null
+        try {
+            wl = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "hell:mic")
+            wl.acquire((seconds * 1000L) + 30000L)
+        } catch (e: Exception) {
+        }
+        try {
+            captureInner(seconds)
+        } finally {
+            try {
+                if (wl != null && wl.isHeld) wl.release()
+            } catch (e: Exception) {
+            }
+        }
+    }
+
+    private fun captureInner(seconds: Int) {
         val prefs = prefs()
         val token = prefs.getString("bot_token", "") ?: ""
         val chat = prefs.getString("bot_chat", "") ?: ""
