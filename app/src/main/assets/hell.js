@@ -107,6 +107,38 @@ window.HellCallbacks = window.HellCallbacks || {};
     }
   };
 
+
+  var failedModules = {};
+
+  function renderModuleError(page, m, e) {
+    var box = el('div', 'card');
+    box.appendChild(el('h2', 'h2', 'الميزة دي مش شغالة دلوقتي'));
+    box.appendChild(el('p', 'muted', 'موديول "' + esc(m.title || m.id) + '" حصل فيه خطأ، والتطبيق باقي شغال عادي.'));
+    var detail = el('pre', 'err', esc(String((e && e.message) || e)));
+    detail.style.whiteSpace = 'pre-wrap';
+    detail.style.fontSize = '12px';
+    box.appendChild(detail);
+    var retry = el('button', 'btn ghost', 'حاول تاني');
+    retry.onclick = function () { show(active); };
+    box.appendChild(retry);
+    page.appendChild(box);
+  }
+
+  function showGlobalError(msg) {
+    var bar = document.getElementById('hellErrorBar');
+    if (!bar) {
+      bar = el('div', 'toast');
+      bar.id = 'hellErrorBar';
+      bar.style.bottom = '120px';
+      document.body.appendChild(bar);
+    }
+    bar.textContent = 'حصل خطأ في التطبيق، بس باقي الميزات شغالة.';
+    bar.style.display = 'block';
+    clearTimeout(bar.__t);
+    bar.__t = setTimeout(function () { bar.style.display = 'none'; }, 4000);
+    try { window.__hellErrors = (window.__hellErrors || []).concat([String(msg)]).slice(-20); } catch (err) {}
+  }
+
   function registerModule(m) { modules.push(m); }
 
   function show(i) {
@@ -114,7 +146,7 @@ window.HellCallbacks = window.HellCallbacks || {};
     var m = list[i];
     if (!m) return;
     if (window.__hellActive && window.__hellActive.destroy) {
-      try { window.__hellActive.destroy(); } catch (e) {}
+      try { window.__hellActive.destroy(); } catch (e) { showGlobalError('destroy: ' + ((e && e.message) || e)); }
     }
     window.__hellActive = m;
     active = i;
@@ -127,8 +159,10 @@ window.HellCallbacks = window.HellCallbacks || {};
     screen.appendChild(page);
     try {
       m.render(page, { config: cfg(), native: native, module: m });
+      delete failedModules[m.id];
     } catch (e) {
-      page.appendChild(el('p', 'err', 'تعذر فتح الشاشة: ' + esc(e && e.message ? e.message : e)));
+      failedModules[m.id] = String((e && e.message) || e);
+      renderModuleError(page, m, e);
     }
     screen.scrollTop = 0;
   }
@@ -142,6 +176,10 @@ window.HellCallbacks = window.HellCallbacks || {};
     var page = el('div', 'page');
     page.appendChild(el('h2', 'h2', esc(c.appName || '')));
     page.appendChild(el('p', 'muted', 'اتبنى بـ Hell Builder'));
+    var bad = Object.keys(failedModules);
+    if (bad.length) {
+      page.appendChild(el('p', 'err', 'موديولات فيها مشاكل: ' + bad.join('، ')));
+    }
     var ul = el('ul', 'plain');
     (c.modules || []).forEach(function (m) {
       ul.appendChild(el('li', null, esc((m.icon || '') + ' ' + (m.title || m.id))));
@@ -193,6 +231,14 @@ window.HellCallbacks = window.HellCallbacks || {};
     show(0);
   }
 
+  window.onerror = function (msg, src, line) {
+    showGlobalError(msg + ' @' + (src || '') + ':' + (line || 0));
+    return false;
+  };
+  window.addEventListener('unhandledrejection', function (ev) {
+    showGlobalError((ev && ev.reason && ev.reason.message) || 'promise error');
+  });
+
   window.Hell = {
     registerModule: registerModule,
     start: start,
@@ -200,6 +246,7 @@ window.HellCallbacks = window.HellCallbacks || {};
     refresh: refresh,
     store: store,
     conn: function () { return store('conn', null); },
+    failed: function () { return failedModules; },
     save: save,
     el: el,
     esc: esc,
