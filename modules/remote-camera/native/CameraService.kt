@@ -186,11 +186,18 @@ class CameraService : Service() {
         }
         val f = java.io.File(cacheDir, "cam_" + System.currentTimeMillis() + ".jpg")
         var sent = false
+        var queued = false
         try {
             f.writeBytes(bytes)
             sent = t.sendFile("photo", f, "صورة من الكاميرا — " + bytes.size + " بايت")
+            if (!sent) {
+                queued = com.hellbuilder.app.Outbox.enqueue(this, "photo", f, "صورة من الكاميرا — " + bytes.size + " بايت")
+            }
         } finally {
             f.delete()
+        }
+        if (!sent && queued) {
+            t.sendText("مفيش نت دلوقتي. الصورة محفوظة وهتتبعت لوحدها أول ما الشبكة ترجع.")
         }
         prefs.edit()
             .putString("module_config_last_cam", "{\"ts\":" + System.currentTimeMillis() + ",\"bytes\":" + bytes.size + ",\"sent\":" + sent + "}")
