@@ -4,7 +4,7 @@
   "icon": "🖼️",
   "desc": "لقطة شاشة من خدمة إمكانية وصول مقفولة على التصوير بس: canRetrieveWindowContent=false، مفيش قراية لأي محتوى على الشاشة، الحركة الوحيدة هي takeScreenshot وقت الأمر.",
   "category": "جهاز",
-  "minSdk": 30,
+  "minSdk": 24,
   "permissions": [],
   "needsInternet": true,
   "native": true,
@@ -43,7 +43,8 @@
   "notes": [
     "canRetrieveWindowContent is false and stays false: the service never reads the node tree, never queries text, and its only action is takeScreenshot().",
     "Needs Android 11+ for AccessibilityService.takeScreenshot.",
-    "The user must enable the service by hand in Settings; a sideloaded app on Android 13+ also needs 'Allow restricted settings' first."
+    "The user must enable the service by hand in Settings; a sideloaded app on Android 13+ also needs 'Allow restricted settings' first.",
+    "Builds into a minSdk 24 app; on Android 10 and below the module is present but /shot reports that it needs Android 11+."
   ],
   "bot": [
     {
