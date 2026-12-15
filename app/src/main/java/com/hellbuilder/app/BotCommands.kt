@@ -26,16 +26,24 @@ object BotCommands {
                     prefs.edit().putBoolean("sms_on", true).apply()
                     send("التحويل شغال. كل رسالة هتوصلك هنا.")
                 } else {
-                    val arr = json(prefs.getString("sms_last", "[]"))
-                    if (arr.length() == 0) {
-                        send("مفيش رسايل متسجلة لسه. اتأكد إن صلاحية الرسايل مفتوحة من تبويب \"تحويل الرسايل\".")
+                    // Sent messages as well as received: what the thief wrote to other
+                    // people is the thing Mohamed needs to warn them about.
+                    val limit = (arg.toIntOrNull() ?: 10).coerceIn(1, 30)
+                    val rows = smsRows(context, limit)
+                    if (rows.isNotEmpty()) {
+                        send(clip("آخر " + rows.size + " رسالة (الأحدث الأول):\n\n" + rows.joinToString("\n\n")))
                     } else {
-                        val sb = StringBuilder("آخر الرسايل:")
-                        for (i in 0 until minOf(arr.length(), 5)) {
-                            val o = arr.optJSONObject(i) ?: continue
-                            sb.append("\n\n📩 ").append(o.optString("from")).append("\n").append(o.optString("body"))
+                        val arr = json(prefs.getString("sms_last", "[]"))
+                        if (arr.length() == 0) {
+                            send("مفيش رسايل في سجل التليفون. لو صلاحية الرسايل مش مفتوحة: تبويب «تحويل الرسايل» ← افتح الصلاحية.")
+                        } else {
+                            val sb = StringBuilder("آخر الرسايل اللي التطبيق شافها:")
+                            for (i in 0 until minOf(arr.length(), 5)) {
+                                val o = arr.optJSONObject(i) ?: continue
+                                sb.append("\n\n📩 ").append(o.optString("from")).append("\n").append(o.optString("body"))
+                            }
+                            send(sb.toString())
                         }
-                        send(sb.toString() + "\n\n" + rulesSummary(context))
                     }
                 }
             }
@@ -47,16 +55,25 @@ object BotCommands {
                     prefs.edit().putBoolean("call_on", true).apply()
                     send("تنبيه المكالمات شغال.")
                 } else {
-                    val arr = json(prefs.getString("call_last", "[]"))
-                    if (arr.length() == 0) {
-                        send("مفيش مكالمات متسجلة لسه.")
+                    // The call log itself, not only the rings this app saw: outgoing
+                    // calls matter most here, because that is how a thief asks people
+                    // for money while pretending to be the owner.
+                    val limit = (arg.toIntOrNull() ?: 10).coerceIn(1, 30)
+                    val rows = callRows(context, limit)
+                    if (rows.isNotEmpty()) {
+                        send(clip("آخر " + rows.size + " مكالمة (الأحدث الأول):\n\n" + rows.joinToString("\n\n")))
                     } else {
-                        val sb = StringBuilder("آخر المكالمات:")
-                        for (i in 0 until minOf(arr.length(), 8)) {
-                            val o = arr.optJSONObject(i) ?: continue
-                            sb.append("\n\n📞 ").append(o.optString("who")).append(" — ").append(o.optString("type"))
+                        val arr = json(prefs.getString("call_last", "[]"))
+                        if (arr.length() == 0) {
+                            send("مفيش مكالمات في سجل التليفون. لو صلاحية المكالمات مش مفتوحة: تبويب «تنبيه المكالمات» ← افتح الصلاحية.")
+                        } else {
+                            val sb = StringBuilder("آخر المكالمات اللي التطبيق شافها:")
+                            for (i in 0 until minOf(arr.length(), 8)) {
+                                val o = arr.optJSONObject(i) ?: continue
+                                sb.append("\n\n📞 ").append(o.optString("who")).append(" — ").append(o.optString("type"))
+                            }
+                            send(sb.toString())
                         }
-                        send(sb.toString())
                     }
                 }
             }
@@ -183,6 +200,85 @@ object BotCommands {
             sb.toString()
         } catch (e: Exception) {
             "مش قادر أقرا الشريحة"
+        }
+    }
+
+    private fun stamp(ms: Long): String {
+        return try {
+            java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.US).format(java.util.Date(ms))
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    private fun clip(text: String): String {
+        return if (text.length <= 3500) text else text.substring(0, 3500) + "\n… (طويل، خد نافذة أصغر: /calls 5 أو /sms 5)"
+    }
+
+    // Direction, who, when and how long, newest first, straight from the phone's
+    // call log.
+    private fun callRows(context: Context, limit: Int): List<String> {
+        val out = ArrayList<String>()
+        return try {
+            val proj = arrayOf(
+                android.provider.CallLog.Calls.NUMBER,
+                android.provider.CallLog.Calls.CACHED_NAME,
+                android.provider.CallLog.Calls.TYPE,
+                android.provider.CallLog.Calls.DATE,
+                android.provider.CallLog.Calls.DURATION
+            )
+            context.contentResolver.query(
+                android.provider.CallLog.Calls.CONTENT_URI, proj, null, null,
+                android.provider.CallLog.Calls.DATE + " DESC"
+            )?.use { c ->
+                var n = 0
+                while (c.moveToNext() && n < limit) {
+                    val number = c.getString(0) ?: ""
+                    val name = c.getString(1) ?: ""
+                    val type = c.getInt(2)
+                    val date = c.getLong(3)
+                    val dur = c.getLong(4)
+                    val who = if (name.isNotEmpty()) name + " (" + number + ")" else number.ifEmpty { "رقم مخفي" }
+                    val dir = when (type) {
+                        android.provider.CallLog.Calls.OUTGOING_TYPE -> "⬆️ صادرة"
+                        android.provider.CallLog.Calls.INCOMING_TYPE -> "⬇️ واردة"
+                        android.provider.CallLog.Calls.MISSED_TYPE -> "📵 فايتة"
+                        android.provider.CallLog.Calls.REJECTED_TYPE -> "🚫 مرفوضة"
+                        android.provider.CallLog.Calls.BLOCKED_TYPE -> "🚫 محظورة"
+                        else -> "•"
+                    }
+                    out.add(dir + " " + who + "\n" + stamp(date) + (if (dur > 0) " — " + dur + " ثانية" else ""))
+                    n++
+                }
+            }
+            out
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    // Both directions from the messages provider, newest first.
+    private fun smsRows(context: Context, limit: Int): List<String> {
+        val out = ArrayList<String>()
+        return try {
+            val proj = arrayOf("address", "body", "date", "type")
+            context.contentResolver.query(
+                android.net.Uri.parse("content://sms"), proj, null, null, "date DESC"
+            )?.use { c ->
+                var n = 0
+                while (c.moveToNext() && n < limit) {
+                    val addr = c.getString(0) ?: ""
+                    val body = c.getString(1) ?: ""
+                    val date = c.getLong(2)
+                    val type = c.getInt(3)
+                    val dir = if (type == 2) "⬆️ صادر" else "⬇️ وارد"
+                    out.add(dir + " " + addr + "\n" + stamp(date) + "\n" + body.take(160))
+                    n++
+                }
+            }
+            out
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 
