@@ -71,6 +71,44 @@ class Telegram(private val token: String, private val chatId: String) {
         return run(req) != null
     }
 
+    // A message with buttons under it. The second value of each pair is the data
+    // that comes back in a callback_query when the button is tapped.
+    fun sendInline(text: String, buttons: List<Pair<String, String>>): Boolean {
+        val rows = org.json.JSONArray()
+        var i = 0
+        while (i < buttons.size) {
+            val row = org.json.JSONArray()
+            var k = i
+            while (k < minOf(i + 2, buttons.size)) {
+                val b = JSONObject()
+                b.put("text", buttons[k].first)
+                b.put("callback_data", buttons[k].second)
+                row.put(b)
+                k++
+            }
+            rows.put(row)
+            i += 2
+        }
+        val markup = JSONObject()
+        markup.put("inline_keyboard", rows)
+        val body = "chat_id=" + enc(chatId) + "&text=" + enc(text) + "&reply_markup=" + enc(markup.toString())
+        val req = Request.Builder()
+            .url(base() + "/sendMessage")
+            .post(body.toRequestBody("application/x-www-form-urlencoded".toMediaType()))
+            .build()
+        return run(req) != null
+    }
+
+    // Telegram waits for this after a button tap; without it the button spins.
+    fun answerCallback(id: String, text: String): Boolean {
+        val body = "callback_query_id=" + enc(id) + "&text=" + enc(text)
+        val req = Request.Builder()
+            .url(base() + "/answerCallbackQuery")
+            .post(body.toRequestBody("application/x-www-form-urlencoded".toMediaType()))
+            .build()
+        return run(req) != null
+    }
+
     fun sendLocation(lat: Double, lon: Double, caption: String): Boolean {
         val body = "chat_id=" + enc(chatId) + "&latitude=" + lat + "&longitude=" + lon + "&text=" + enc(caption)
         val req = Request.Builder()
