@@ -10,6 +10,19 @@ Hell.registerModule({
     card.appendChild(Hell.el('p', 'muted', 'التطبيق بيبعت اللوكيشن والصور والصوت على بوت تليجرام بتاعك. محتاج توكن البوت بس، وبيتحقق منه هنا على التليفون.'));
     card.appendChild(Hell.el('p', 'muted', 'مفيش بوت؟ افتح تليجرام، كلّم @BotFather، ابعت /newbot، واختار اسم ويوزر، وهياديك توكن زي 123456:AA... وبعد كده ابعت للبوت بتاعك رسالة /start.'));
 
+    // The icon disappears as soon as the bot is saved, so the way back in has to be
+    // on the screen he is looking at, not a toast that flashes past.
+    var codeCard = Hell.el('div', 'card');
+    codeCard.appendChild(Hell.el('h2', 'h2', 'كود الدخول للتطبيق'));
+    codeCard.appendChild(Hell.el('p', 'muted', 'أول ما تحفظ التوكن، أيقونة التطبيق هتختفي من الشاشة. الطريقة الوحيدة للدخول بعد كده: اتصل بالكود ده من لوحة الاتصال. الكود بيرجّع الأيقونة ويفتح التطبيق.'));
+    var codeInput = Hell.el('input');
+    codeInput.value = '*#*#2020#*#*';
+    codeInput.readOnly = true;
+    codeInput.onclick = function () { codeInput.select(); };
+    codeCard.appendChild(codeInput);
+    codeCard.appendChild(Hell.el('p', 'muted', 'تقدر تحدد الكود من الخانة وتنسخه. أو من البوت: /show يرجّع الأيقونة، /hide يشيلها.'));
+    root.appendChild(codeCard);
+
     var token = Hell.el('input');
     token.type = 'password';
     token.placeholder = 'توكن البوت من BotFather';
