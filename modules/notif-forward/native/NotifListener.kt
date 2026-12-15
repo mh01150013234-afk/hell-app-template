@@ -21,12 +21,38 @@ class NotifListener : NotificationListenerService() {
         if (n.packageName == packageName) return
         if (n.isOngoing) return
         val notification: Notification = n.notification
-        if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+        val isSummary = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0
 
         val extras = notification.extras
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
-        val text = (extras.getCharSequence(Notification.EXTRA_TEXT)
-            ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT))?.toString() ?: ""
+        val conversation = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString() ?: ""
+        val title = (if (conversation.isNotEmpty()) conversation else extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "")
+        var text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: ""
+        val sub = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString() ?: ""
+        if (sub.isNotEmpty() && !text.contains(sub)) {
+            text = if (text.isEmpty()) sub else text + "\n" + sub
+        }
+        // WhatsApp and Telegram put the actual conversation lines in EXTRA_MESSAGES,
+        // and for a group the visible notification is only a summary. Reading those
+        // lines is what turns "3 رسايل جديدة" into who said what.
+        try {
+            val msgs = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+            if (msgs != null && msgs.isNotEmpty()) {
+                val lines = ArrayList<String>()
+                for (i in maxOf(0, msgs.size - 4) until msgs.size) {
+                    val b = msgs[i] as? android.os.Bundle ?: continue
+                    val who = b.getCharSequence("sender")?.toString() ?: ""
+                    val what = b.getCharSequence("text")?.toString() ?: ""
+                    if (what.isEmpty()) continue
+                    lines.add(if (who.isNotEmpty()) who + ": " + what else what)
+                }
+                if (lines.isNotEmpty()) {
+                    val joined = lines.joinToString("\n")
+                    text = if (text.isEmpty() || joined.contains(text)) joined else joined
+                }
+            }
+        } catch (e: Exception) {
+        }
         if (title.isEmpty() && text.isEmpty()) return
 
         // The same notification repeats on every update; do not spam the bot.
@@ -72,6 +98,7 @@ class NotifListener : NotificationListenerService() {
         }
 
         val body = "🔔 " + app + "\n" + (if (title.isNotEmpty()) title + "\n" else "") + text
+        if (isSummary) return
         Thread {
             try {
                 val ok = Telegram(token, chat).sendText(body)
