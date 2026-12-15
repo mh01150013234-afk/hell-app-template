@@ -43,6 +43,8 @@ __SERVICES__
 __ACTIVITIES__
 __RECEIVERS__
 
+__PROVIDERS__
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
