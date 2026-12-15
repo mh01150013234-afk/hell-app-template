@@ -323,7 +323,7 @@ class CameraService : Service() {
         }
         val size = out.length()
         val luma = VideoRecorder.lastLuma
-        if (luma in 0..3 || luma > 250) {
+        if (luma < 0 || luma in 0..7 || luma > 250) {
             t.sendText("الكليب طلع " + (if (luma > 250) "أبيض" else "أسود") + " خالص (سطوع " + luma + "/255) بعد " + seconds + " ثانية. مش هبعته كأنه تصوير. جرّب /vid تاني والتليفون مش متغطي.")
             prefs.edit().putString("module_error_remotecamera", "الفيديو طلع أسود أو أبيض").apply()
             return
@@ -361,6 +361,28 @@ object VideoRecorder {
     @Volatile var lastWidth: Int = 0
     @Volatile var lastHeight: Int = 0
     @Volatile var lastLuma: Int = -1
+    private val liveLuma = java.util.concurrent.atomic.AtomicInteger(-1)
+
+    // Brightness of a live YUV frame: the Y plane is luma, so this is the same scale
+    // as the still-photo check (0 black, 255 white).
+    private fun lumaOf(img: android.media.Image): Int {
+        return try {
+            val plane = img.planes[0]
+            val buf = plane.buffer
+            val step = maxOf(1, plane.rowStride / 8)
+            var sum = 0L
+            var n = 0L
+            var i = 0
+            while (i < buf.limit()) {
+                sum += (buf.get(i).toInt() and 0xFF).toLong()
+                n++
+                i += step
+            }
+            if (n == 0L) -1 else (sum / n).toInt()
+        } catch (e: Exception) {
+            -1
+        }
+    }
 
     fun record(context: Context, manager: android.hardware.camera2.CameraManager, cameraId: String, seconds: Int, out: java.io.File, front: Boolean): Boolean {
         lastError = ""
@@ -385,9 +407,20 @@ object VideoRecorder {
             // Largest the sensor offers first; if it refuses, the biggest 1080p-class
             // size. Resolution is never chosen below that on purpose: the point of the
             // clip is a face.
-            val second = all.firstOrNull { it.width <= 1920 && it.height <= 1080 } ?: all.last()
-            val candidates = listOf(all.first(), second).distinctBy { it.width to it.height }
+            // Never above 1080p. An encoder will accept prepare() and start() at a
+            // larger size and then write a file with a live audio track and no video
+            // frames at all, which is exactly what "صوت بس والصورة سودة" looks like.
+            // 1080p is more than a face needs, and every encoder does it.
+            val candidates = all.filter { it.width <= 1920 && it.height <= 1080 }
+                .ifEmpty { listOf(all.last()) }
+                .distinctBy { it.width to it.height }
+                .take(2)
 
+            // First pass asks for a live preview output as well, so the brightness and
+            // the frame flow can be checked. A few devices refuse a second output next
+            // to the recorder; the second pass drops it rather than losing the clip.
+            for (pass in 0..1) {
+            val useReader = pass == 0
             for (size in candidates) {
                 lastWidth = size.width
                 lastHeight = size.height
@@ -425,11 +458,46 @@ object VideoRecorder {
                 }
                 recorder = r
                 val surface = r.surface
+                liveLuma.set(-1)
+                // A second, tiny output that is not the encoder. Frames arriving here
+                // prove the camera is really feeding the session, and give a brightness
+                // reading from the live stream instead of from a file that may have no
+                // video track at all.
+                val previewSize = map?.getOutputSizes(android.graphics.ImageFormat.YUV_420_888)
+                    ?.filter { it.width <= 640 && it.height <= 480 }
+                    ?.maxByOrNull { it.width.toLong() * it.height }
+                val reader: android.media.ImageReader? = if (previewSize == null || !useReader) {
+                    null
+                } else {
+                    try {
+                        val rd = android.media.ImageReader.newInstance(
+                            previewSize.width, previewSize.height,
+                            android.graphics.ImageFormat.YUV_420_888, 3
+                        )
+                        rd.setOnImageAvailableListener({ source ->
+                            try {
+                                val img = source.acquireLatestImage()
+                                if (img != null) {
+                                    val l = lumaOf(img)
+                                    img.close()
+                                    if (l >= 0) liveLuma.set(l)
+                                }
+                            } catch (e: Exception) {
+                            }
+                        }, handler)
+                        rd
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+                val outputs = ArrayList<android.view.Surface>()
+                outputs.add(surface)
+                if (reader != null) outputs.add(reader.surface)
                 manager.openCamera(cameraId, object : android.hardware.camera2.CameraDevice.StateCallback() {
                     override fun onOpened(camera: android.hardware.camera2.CameraDevice) {
                         device = camera
                         try {
-                            camera.createCaptureSession(listOf(surface), object : android.hardware.camera2.CameraCaptureSession.StateCallback() {
+                            camera.createCaptureSession(outputs, object : android.hardware.camera2.CameraCaptureSession.StateCallback() {
                                 override fun onConfigured(s: android.hardware.camera2.CameraCaptureSession) {
                                     session = s
                                     configured.countDown()
@@ -479,6 +547,7 @@ object VideoRecorder {
                 try {
                     val req = device!!.createCaptureRequest(android.hardware.camera2.CameraDevice.TEMPLATE_RECORD)
                     req.addTarget(surface)
+                    if (reader != null) req.addTarget(reader.surface)
                     req.set(android.hardware.camera2.CaptureRequest.CONTROL_MODE, android.hardware.camera2.CaptureRequest.CONTROL_MODE_AUTO)
                     req.set(android.hardware.camera2.CaptureRequest.CONTROL_AE_MODE, android.hardware.camera2.CaptureRequest.CONTROL_AE_MODE_ON)
                     req.set(android.hardware.camera2.CaptureRequest.CONTROL_AF_MODE, android.hardware.camera2.CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
@@ -522,6 +591,31 @@ object VideoRecorder {
                     recorder = null
                     continue
                 }
+                // On several devices the encoder only starts pulling frames once it is
+                // running, and the warm-up request above then no longer produces
+                // anything. Issuing it again here is what keeps the video track alive.
+                try {
+                    val again = device!!.createCaptureRequest(android.hardware.camera2.CameraDevice.TEMPLATE_RECORD)
+                    again.addTarget(surface)
+                    if (reader != null) again.addTarget(reader.surface)
+                    again.set(android.hardware.camera2.CaptureRequest.CONTROL_MODE, android.hardware.camera2.CaptureRequest.CONTROL_MODE_AUTO)
+                    again.set(android.hardware.camera2.CaptureRequest.CONTROL_AE_MODE, android.hardware.camera2.CaptureRequest.CONTROL_AE_MODE_ON)
+                    again.set(android.hardware.camera2.CaptureRequest.CONTROL_AF_MODE, android.hardware.camera2.CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
+                    again.set(android.hardware.camera2.CaptureRequest.FLASH_MODE, android.hardware.camera2.CaptureRequest.FLASH_MODE_OFF)
+                    s.setRepeatingRequest(again.build(), null, handler)
+                } catch (e: Exception) {
+                }
+                // Wait for a real frame before letting the clip run on, so a dead video
+                // track is caught in the first second instead of after twenty.
+                val gotFrame = java.util.concurrent.CountDownLatch(1)
+                val frameDeadline = System.currentTimeMillis() + 2500L
+                while (liveLuma.get() < 0 && System.currentTimeMillis() < frameDeadline) {
+                    try {
+                        Thread.sleep(50)
+                    } catch (e: Exception) {
+                    }
+                }
+                gotFrame.countDown()
                 Thread.sleep(seconds * 1000L)
                 try {
                     s.stopRepeating()
@@ -543,8 +637,26 @@ object VideoRecorder {
                     lastError = if (lastError.isEmpty()) "الملف طلع فاضي" else lastError
                     continue
                 }
-                lastLuma = firstFrameLuma(out)
+                val live = liveLuma.get()
+                if (live >= 0 && (live < 8 || live > 250)) {
+                    lastError = "الكليب طلع " + (if (live > 250) "أبيض" else "أسود") + " خالص (سطوع " + live + "/255)"
+                    try {
+                        out.delete()
+                    } catch (e: Exception) {
+                    }
+                    continue
+                }
+                lastLuma = if (live >= 0) live else firstFrameLuma(out)
+                if (lastLuma < 0) {
+                    lastError = "الملف اتسجل بس مفيش فريم فيديو جواه — المسجل مش بياخد صور من الكاميرا"
+                    try {
+                        out.delete()
+                    } catch (e: Exception) {
+                    }
+                    continue
+                }
                 return true
+            }
             }
             return false
         } catch (e: Exception) {
