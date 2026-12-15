@@ -672,6 +672,10 @@ class TrackService : Service() {
                 }
             }
             "photo", "cam" -> {
+                // Front by default; /photo rear for a scene.
+                val face = (parts.getOrNull(1) ?: "").lowercase()
+                val rear = face == "rear" || face == "back" || face == "خلفية" || face == "خلف"
+                prefs().edit().putString("cam_face", if (rear) "rear" else "front").apply()
                 captureWatch("photo", t)
                 // Always try. The camera service promotes itself to a camera
                 // foreground service before opening the sensor, and if the phone
