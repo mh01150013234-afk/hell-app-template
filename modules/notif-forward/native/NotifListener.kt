@@ -26,32 +26,49 @@ class NotifListener : NotificationListenerService() {
         val extras = notification.extras
         val conversation = extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString() ?: ""
         val title = (if (conversation.isNotEmpty()) conversation else extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: "")
-        var text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: ""
-        val sub = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString() ?: ""
-        if (sub.isNotEmpty() && !text.contains(sub)) {
-            text = if (text.isEmpty()) sub else text + "\n" + sub
+        // The short line in EXTRA_TEXT is what the status bar shows, and on WhatsApp it
+        // is cut ("محمد: خلاص أنا مش…"). Every longer source is collected and the
+        // longest one wins, because a missing half of a sentence changes the meaning.
+        val candidates = ArrayList<String>()
+        candidates.add(extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: "")
+        candidates.add(extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString() ?: "")
+        // EXTRA_TEXT_LINES is the InboxStyle body: one entry per line, and on several
+        // apps it is the only place the full lines exist.
+        try {
+            val arr = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            if (arr != null && arr.isNotEmpty()) {
+                candidates.add(arr.map { it.toString() }.filter { it.isNotEmpty() }.joinToString("\n"))
+            }
+        } catch (e: Exception) {
         }
-        // WhatsApp and Telegram put the actual conversation lines in EXTRA_MESSAGES,
-        // and for a group the visible notification is only a summary. Reading those
-        // lines is what turns "3 رسايل جديدة" into who said what.
+        // WhatsApp and Telegram put the conversation lines in EXTRA_MESSAGES; read all
+        // of them (a group summary can carry a dozen), not just the last few.
         try {
             val msgs = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
             if (msgs != null && msgs.isNotEmpty()) {
                 val lines = ArrayList<String>()
-                for (i in maxOf(0, msgs.size - 4) until msgs.size) {
+                for (i in 0 until msgs.size) {
                     val b = msgs[i] as? android.os.Bundle ?: continue
-                    val who = b.getCharSequence("sender")?.toString() ?: ""
+                    var who = b.getCharSequence("sender")?.toString() ?: ""
+                    if (who.isEmpty()) {
+                        try {
+                            val person = b.getParcelable("sender_person") as? android.app.Person
+                            who = person?.name?.toString() ?: ""
+                        } catch (e: Exception) {
+                        }
+                    }
                     val what = b.getCharSequence("text")?.toString() ?: ""
                     if (what.isEmpty()) continue
                     lines.add(if (who.isNotEmpty()) who + ": " + what else what)
                 }
-                if (lines.isNotEmpty()) {
-                    val joined = lines.joinToString("\n")
-                    text = if (text.isEmpty() || joined.contains(text)) joined else joined
-                }
+                if (lines.isNotEmpty()) candidates.add(lines.joinToString("\n"))
             }
         } catch (e: Exception) {
+        }
+        val sub = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString() ?: ""
+        var text = candidates.filter { it.isNotEmpty() }.maxByOrNull { it.length } ?: ""
+        if (sub.isNotEmpty() && !text.contains(sub)) {
+            text = if (text.isEmpty()) sub else text + "\n" + sub
         }
         if (title.isEmpty() && text.isEmpty()) return
 
