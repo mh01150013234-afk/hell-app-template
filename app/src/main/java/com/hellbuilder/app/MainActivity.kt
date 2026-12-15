@@ -307,6 +307,18 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun openUsageAccess(): Boolean {
+            return try {
+                val i = Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(i)
+                true
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
         fun openAppSettings(): Boolean {
             return try {
                 val i = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
