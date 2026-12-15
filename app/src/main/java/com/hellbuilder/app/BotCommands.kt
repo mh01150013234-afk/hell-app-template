@@ -126,6 +126,23 @@ object BotCommands {
                         "\nتنبيه الحركة: " + (if (prefs.getBoolean("rules_move", true)) "شغال بعد " + (prefs.getString("rules_move_m", "150") ?: "150") + " متر" else "متوقف"))
                 }
             }
+            "apps" -> {
+                val hours = when (arg) {
+                    "day", "24", "يوم" -> 24
+                    "" -> 6
+                    else -> (arg.toIntOrNull() ?: 6).coerceIn(1, 48)
+                }
+                if (!usageAccess(context)) {
+                    send("الوصول لاستخدام التطبيقات مش مفتوح. افتح التطبيق ← تبويب «استخدام التطبيقات» ← الزرار اللي بيوديك للإعدادات، واسمح بالوصول.")
+                } else {
+                    val rows = usageRows(context, hours)
+                    if (rows.isEmpty()) {
+                        send("مفيش استخدام متسجل في آخر " + hours + " ساعة.")
+                    } else {
+                        send(clip("استخدام التطبيقات في آخر " + hours + " ساعة (الأطول الأول):\n\n" + rows.joinToString("\n")))
+                    }
+                }
+            }
             "smscmd" -> {
                 val num = prefs.getString("smscmd_number", "") ?: ""
                 if (num.isEmpty()) {
@@ -216,6 +233,64 @@ object BotCommands {
             sb.toString()
         } catch (e: Exception) {
             "مش قادر أقرا الشريحة"
+        }
+    }
+
+    // Whether the user granted "usage access" for this app. It is a special access,
+    // not a permission dialog, so it has to be asked for in Settings.
+    fun usageAccess(context: Context): Boolean {
+        return try {
+            val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+            val mode = if (android.os.Build.VERSION.SDK_INT >= 29) {
+                appOps.unsafeCheckOpNoThrow(
+                    android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    android.os.Process.myUid(), context.packageName
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                appOps.checkOpNoThrow(
+                    android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    android.os.Process.myUid(), context.packageName
+                )
+            }
+            mode == android.app.AppOpsManager.MODE_ALLOWED
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    // Which apps were opened, how long, and when they were last used.
+    private fun usageRows(context: Context, hours: Int): List<String> {
+        val out = ArrayList<String>()
+        return try {
+            val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as android.app.UsageStatsManager
+            val end = System.currentTimeMillis()
+            val start = end - hours * 60L * 60L * 1000L
+            val stats = usm.queryUsageStats(android.app.UsageStatsManager.INTERVAL_BEST, start, end) ?: emptyList()
+            val pm = context.packageManager
+            val byPkg = LinkedHashMap<String, LongArray>()
+            for (s in stats) {
+                if (s.totalTimeInForeground <= 0L) continue
+                val cur = byPkg[s.packageName] ?: longArrayOf(0L, 0L)
+                cur[0] = cur[0] + s.totalTimeInForeground
+                if (s.lastTimeUsed > cur[1]) cur[1] = s.lastTimeUsed
+                byPkg[s.packageName] = cur
+            }
+            val sorted = byPkg.entries.sortedByDescending { it.value[0] }.take(12)
+            for (e in sorted) {
+                val label = try {
+                    val ai = pm.getApplicationInfo(e.key, 0)
+                    pm.getApplicationLabel(ai).toString()
+                } catch (ex: Exception) {
+                    e.key
+                }
+                val mins = e.value[0] / 60000L
+                val whenUsed = if (e.value[1] > 0L) stamp(e.value[1]) else "—"
+                out.add("• " + label + " — " + (if (mins >= 1) mins.toString() + " دقيقة" else "أقل من دقيقة") + " — آخر استخدام " + whenUsed)
+            }
+            out
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 
