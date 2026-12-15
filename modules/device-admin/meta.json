@@ -1,0 +1,37 @@
+{
+  "id": "device-admin",
+  "title": "حماية الإزالة",
+  "icon": "🛡️",
+  "desc": "مدير جهاز بيخلي إزالة التطبيق محتاجة إلغاء التفعيل الأول. مفيش فيه أي سياسة: لا قفل، لا مسح، لا تصفير.",
+  "category": "جهاز",
+  "minSdk": 24,
+  "permissions": [],
+  "needsInternet": true,
+  "native": true,
+  "dependencies": [],
+  "manifest": {
+    "receivers": [
+      {
+        "name": "com.hellbuilder.app.modules.deviceadmin.AdminReceiver",
+        "label": "حماية الإزالة",
+        "exported": true,
+        "permission": "android.permission.BIND_DEVICE_ADMIN",
+        "actions": ["android.app.action.DEVICE_ADMIN_ENABLED"],
+        "meta": [{"name": "android.app.device_admin", "resource": "@xml/device_admin"}]
+      }
+    ]
+  },
+  "source": {
+    "libraries": [],
+    "apis": ["DevicePolicyManager.isAdminActive", "ACTION_ADD_DEVICE_ADMIN"],
+    "files": ["modules/device-admin/native/AdminReceiver.kt", "modules/device-admin/res/xml/device_admin.xml", "modules/device-admin/screen.js"]
+  },
+  "license": "Apache-2.0",
+  "notes": [
+    "The admin XML declares an empty uses-policies, so no policy is granted: no lockNow, no wipeData, no resetPassword.",
+    "The only effect is that uninstalling requires deactivating the admin first."
+  ],
+  "bot": [
+    {"command": "admin", "label": "🛡️ حماية الإزالة", "desc": "يقولك الحماية مفعّلة ولا لأ."}
+  ]
+}
