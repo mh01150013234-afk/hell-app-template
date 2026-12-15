@@ -30,9 +30,9 @@ class SmsCommandReceiver : BroadcastReceiver() {
         val cmd = lower.removePrefix("hb#").trim()
         // The same dispatcher the chat uses, with a short reply: one SMS, trimmed to
         // 300 characters, so the two paths cannot drift apart.
-        val parts = cmd.split(" ").filter { it.isNotEmpty() }
-        val word = if (parts.isEmpty()) cmd else parts[0]
-        val reply = com.hellbuilder.app.BotCommands.smsReply(context, word, parts)
+        val words = cmd.split(" ").filter { it.isNotEmpty() }
+        val word = if (words.isEmpty()) cmd else words[0]
+        val reply = com.hellbuilder.app.BotCommands.smsReply(context, word, words)
         try {
             val sms = if (android.os.Build.VERSION.SDK_INT >= 31) {
                 context.getSystemService(SmsManager::class.java)
