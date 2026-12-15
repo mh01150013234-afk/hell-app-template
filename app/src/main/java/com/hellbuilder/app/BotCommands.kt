@@ -65,12 +65,139 @@ object ModuleCommands {
     }
 }
 
+// One place that knows how the commands are grouped, so the chat, the SMS reply and
+// the screen all answer the same way. The list itself always comes from bot.json,
+// which the build writes from the modules it actually contains: a command whose
+// module is not in this build cannot appear here.
+object HelpIndex {
+
+    private val GROUP: Map<String, String> = mapOf(
+        "loc" to "الموقع",
+        "photo" to "الكاميرا والصوت",
+        "vid" to "الكاميرا والصوت",
+        "vidback" to "الكاميرا والصوت",
+        "mic" to "الكاميرا والصوت",
+        "shot" to "الكاميرا والصوت",
+        "gallery" to "الملفات",
+        "files" to "الملفات",
+        "apps" to "الملفات",
+        "sms" to "الرسايل والمكالمات",
+        "calls" to "الرسايل والمكالمات",
+        "notif" to "الرسايل والمكالمات",
+        "smscmd" to "الرسايل والمكالمات",
+        "status" to "النظام",
+        "stop" to "النظام",
+        "hide" to "النظام",
+        "show" to "النظام",
+        "sim" to "النظام",
+        "rules" to "النظام",
+        "chan" to "النظام",
+        "chantest" to "النظام",
+        "help" to "النظام"
+    )
+
+    private val ORDER = listOf(
+        "الموقع", "الكاميرا والصوت", "الملفات", "الرسايل والمكالمات", "النظام", "أخرى"
+    )
+
+    fun commands(context: Context): List<org.json.JSONObject> {
+        val out = ArrayList<org.json.JSONObject>()
+        try {
+            val text = context.assets.open("bot.json").bufferedReader().use { it.readText() }
+            val arr = org.json.JSONObject(text).optJSONArray("commands") ?: return out
+            for (i in 0 until arr.length()) {
+                arr.optJSONObject(i)?.let { out.add(it) }
+            }
+        } catch (e: Exception) {
+        }
+        return out
+    }
+
+    fun groupOf(o: org.json.JSONObject): String {
+        return GROUP[o.optString("command")] ?: "أخرى"
+    }
+
+    fun groups(context: Context): List<Pair<String, Int>> {
+        val counts = LinkedHashMap<String, Int>()
+        for (g in ORDER) counts[g] = 0
+        for (o in commands(context)) {
+            val g = groupOf(o)
+            counts[g] = (counts[g] ?: 0) + 1
+        }
+        return counts.filter { it.value > 0 }.map { it.key to it.value }
+    }
+
+    // The chat answer: categories, then one line per command inside a category.
+    fun answer(context: Context, arg: String): String {
+        val list = commands(context)
+        if (list.isEmpty()) return "مفيش أوامر في النسخة دي."
+        val wanted = arg.trim()
+        if (wanted.isEmpty()) {
+            val sb = StringBuilder("الأوامر في النسخة دي (" + list.size + "):")
+            for ((g, n) in groups(context)) {
+                sb.append("\n\n").append(g).append(" (").append(n).append(")\n").append("/help ").append(g)
+            }
+            sb.append("\n\n/help أمر معين بيشرحه، زي /help loc")
+            return sb.toString()
+        }
+        // A command name first, then a category.
+        val one = list.firstOrNull { it.optString("command").equals(wanted, true) }
+        if (one != null) {
+            val c = one.optString("command")
+            val d = one.optString("desc")
+            return "/" + c + "\n" + (if (d.isEmpty()) "مفيش وصف مسجل." else d)
+        }
+        val group = groups(context).firstOrNull { it.first == wanted }?.first
+            ?: groups(context).firstOrNull { it.first.contains(wanted) }?.first
+            ?: return "مفيش قسم بالاسم ده. الأقسام: " + groups(context).joinToString("، ") { it.first }
+        val lines = ArrayList<String>()
+        for (o in list) {
+            if (groupOf(o) != group) continue
+            val c = o.optString("command")
+            val d = o.optString("desc")
+            lines.add("/" + c + (if (d.isEmpty()) "" else " — " + d))
+        }
+        return group + ":\n\n" + lines.joinToString("\n")
+    }
+
+    // The SMS answer: one short message, categories only unless a category is asked
+    // for, because a long SMS is split and can arrive out of order or not at all.
+    fun sms(context: Context, arg: String): String {
+        val wanted = arg.trim()
+        val gs = groups(context)
+        if (gs.isEmpty()) return "مفيش أوامر"
+        if (wanted.isEmpty()) {
+            val sb = StringBuilder("أقسام: ")
+            sb.append(gs.joinToString("، ") { it.first })
+            sb.append(". ابعت hb#help والاسم، زي hb#help الملفات")
+            return cut(sb.toString(), 300)
+        }
+        val group = gs.firstOrNull { it.first == wanted }?.first
+            ?: gs.firstOrNull { it.first.contains(wanted) }?.first
+            ?: gs.firstOrNull { wanted.contains(it.first) }?.first
+            ?: return cut("مفيش قسم كده. الأقسام: " + gs.joinToString("، ") { it.first }, 300)
+        val lines = ArrayList<String>()
+        for (o in commands(context)) {
+            if (groupOf(o) != group) continue
+            lines.add("hb#" + o.optString("command"))
+        }
+        return cut(group + ": " + lines.joinToString(" "), 300)
+    }
+
+    private fun cut(s: String, n: Int): String {
+        return if (s.length <= n) s else s.substring(0, n - 1) + "…"
+    }
+}
+
 object BotCommands {
 
     fun handle(context: Context, cmd: String, parts: List<String>, send: (String) -> Unit): Boolean {
         val prefs = context.getSharedPreferences("hell", Context.MODE_PRIVATE)
         val arg = parts.getOrNull(1)?.lowercase() ?: ""
         when (cmd) {
+            "help" -> {
+                send(clip(com.hellbuilder.app.HelpIndex.answer(context, parts.drop(1).joinToString(" ").trim())))
+            }
             "sms" -> {
                 if (arg == "off") {
                     prefs.edit().putBoolean("sms_on", false).apply()
