@@ -1,4 +1,4 @@
-// الملفات والمعرض — الشغل كله في الشات، الشاشة دي بتشرح الأوامر وتفتح صلاحية «كل الملفات».
+// الملفات والمعرض — الشغل كله في الشات، الشاشة دي بتفتح الصلاحيتين وتقول حالتهم.
 (function () {
   var wrap = document.createElement('div');
   wrap.className = 'page';
@@ -9,32 +9,53 @@
     '<li><b>/gallery</b> — يبعت آخر صور المعرض، الأحدث الأول، ومعاها زر «التالي».</li>' +
     '<li><b>/files</b> — يعرض فولدرات التليفون كأزرار. تدوس فولدر يتفتح، تدوس ملف يتبعت. فيه زر «فوق» وزر «المعرض».</li>' +
     '</ul>' +
-    '<p>عشان /files يقرا الملفات محتاج صلاحية <b>«كل الملفات»</b>:</p>' +
+    '<p><b>صلاحية الصور</b> — لازم تكون مفتوحة عشان /gallery يقرا المعرض.</p>' +
+    '<button id="photos" class="btn">افتح صلاحية الصور</button>' +
+    '<p id="photosState" style="margin:6px 0 16px"></p>' +
+    '<p><b>صلاحية «كل الملفات»</b> — لازم تكون مفتوحة عشان /files يقرا الفولدرات.</p>' +
     '<button id="allfiles" class="btn">افتح إعداد «كل الملفات»</button>' +
-    '<p id="granted" style="margin-top:10px"></p>';
+    '<p id="granted" style="margin-top:6px"></p>';
   (document.getElementById('root') || document.body).appendChild(wrap);
-  var b = document.getElementById('allfiles');
-  if (b) {
-    b.onclick = function () {
-      try {
-        if (window.HellNative && window.HellNative.openAllFiles) {
-          window.HellNative.openAllFiles();
-        } else {
-          var i = new android.content.Intent('android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION');
-          i.setData(android.net.Uri.parse('package:com.hellbuilder.app'));
-          window.HellBridge ? window.HellBridge.startActivity(i) : null;
-        }
-      } catch (e) {}
+
+  function n(fn) {
+    try {
+      return window.HellNative && window.HellNative[fn] ? window.HellNative[fn] : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  var pb = document.getElementById('photos');
+  if (pb) {
+    pb.onclick = function () {
+      var f = n('ask');
+      if (f) f('photos');
     };
   }
+  var ab = document.getElementById('allfiles');
+  if (ab) {
+    ab.onclick = function () {
+      var f = n('openAllFiles');
+      if (f) f();
+    };
+  }
+
   function check() {
     try {
-      var g = window.HellNative && window.HellNative.allFilesGranted ? window.HellNative.allFilesGranted() : null;
-      var el = document.getElementById('granted');
-      if (el && g !== null) {
-        el.textContent = g ? '✅ الصلاحية مفتوحة.' : '⚠️ الصلاحية مش مفتوحة، /files مش هيقرا الملفات.';
-      }
+      var g = n('photosGranted');
+      var el = document.getElementById('photosState');
+      if (el && g) el.textContent = g() ? '✅ صلاحية الصور مفتوحة.' : '⚠️ صلاحية الصور مش مفتوحة، /gallery هيرجع فاضي.';
+    } catch (e) {}
+    try {
+      var a = n('allFilesGranted');
+      var el2 = document.getElementById('granted');
+      if (el2 && a) el2.textContent = a() ? '✅ صلاحية «كل الملفات» مفتوحة.' : '⚠️ صلاحية «كل الملفات» مش مفتوحة، /files مش هيقرا الفولدرات.';
     } catch (e) {}
   }
   check();
+  // A granted special access comes back to this screen without a reload, so look
+  // again when the page becomes visible.
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) check();
+  });
 })();
