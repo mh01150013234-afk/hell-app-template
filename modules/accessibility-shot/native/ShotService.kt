@@ -38,11 +38,38 @@ class ShotService : AccessibilityService() {
         @Volatile
         private var instance: ShotService? = null
 
-        fun enabled(): Boolean = instance != null
+        // The truth, read from the system rather than from our own field: a service
+        // can be enabled in Settings while this process has not been connected yet.
+        fun enabled(context: Context): Boolean {
+            return try {
+                val raw = android.provider.Settings.Secure.getString(
+                    context.contentResolver,
+                    android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+                ) ?: ""
+                val me = context.packageName + "/" + ShotService::class.java.name
+                raw.split(":").any { it.equals(me, true) }
+            } catch (e: Throwable) {
+                instance != null
+            }
+        }
+
+        // One sentence for the screen and for /shot, so neither has to guess.
+        fun status(context: Context): String {
+            if (enabled(context)) {
+                return if (Build.VERSION.SDK_INT >= 30) {
+                    "الخدمة مفعّلة."
+                } else {
+                    "الخدمة مفعّلة، بس لقطة الشاشة محتاجة أندرويد ١١ أو أحدث."
+                }
+            }
+            return "الخدمة مش مفعّلة. الإعدادات ← إمكانية الوصول ← «لقطة الشاشة» ← شغّلها. " +
+                "ولو المفتاح مش بيشتغل: الإعدادات ← التطبيقات ← المزامنة ← النقط الثلاث ← «السماح بالإعدادات المقيدة» الأول."
+        }
 
         // null on success, or the reason it failed.
         fun shot(context: Context, out: File): String? {
-            val svc = instance ?: return "خدمة لقطة الشاشة مش مفعّلة. افتح تاب «لقطة الشاشة» وفعّلها من إعدادات إمكانية الوصول."
+            if (!enabled(context)) return status(context)
+            val svc = instance ?: return "الخدمة مفعّلة بس لسه بتوصل. استنى ثانية وجرّب تاني."
             if (Build.VERSION.SDK_INT < 30) return "لقطة الشاشة من الخدمة دي محتاجة أندرويد ١١ أو أحدث."
             val latch = CountDownLatch(1)
             var error: String? = null
