@@ -132,14 +132,27 @@ object BotCommands {
                     "" -> 6
                     else -> (arg.toIntOrNull() ?: 6).coerceIn(1, 48)
                 }
+                // /apps bank answers for that app specifically; /apps 24 is a window.
+                val query = if (arg.isNotEmpty() && arg.toIntOrNull() == null && arg != "day" && arg != "24" && arg != "يوم") arg else ""
                 if (!usageAccess(context)) {
                     send("الوصول لاستخدام التطبيقات مش مفتوح. افتح التطبيق ← تبويب «استخدام التطبيقات» ← الزرار اللي بيوديك للإعدادات، واسمح بالوصول.")
                 } else {
-                    val rows = usageRows(context, hours)
+                    val rows = usageRows(context, hours, query)
                     if (rows.isEmpty()) {
-                        send("مفيش استخدام متسجل في آخر " + hours + " ساعة.")
+                        send(
+                            if (query.isNotEmpty()) {
+                                "التطبيق «" + query + "» مش مستخدم في آخر " + hours + " ساعة، أو اسمه مش مطابق. جرّب جزء من الاسم."
+                            } else {
+                                "مفيش استخدام متسجل في آخر " + hours + " ساعة."
+                            }
+                        )
                     } else {
-                        send(clip("استخدام التطبيقات في آخر " + hours + " ساعة (الأطول الأول):\n\n" + rows.joinToString("\n")))
+                        val head = if (query.isNotEmpty()) {
+                            "استخدام «" + query + "» في آخر " + hours + " ساعة:\n\n"
+                        } else {
+                            "استخدام التطبيقات في آخر " + hours + " ساعة (الأطول الأول):\n\n"
+                        }
+                        send(clip(head + rows.joinToString("\n")))
                     }
                 }
             }
@@ -260,7 +273,7 @@ object BotCommands {
     }
 
     // Which apps were opened, how long, and when they were last used.
-    private fun usageRows(context: Context, hours: Int): List<String> {
+    private fun usageRows(context: Context, hours: Int, query: String): List<String> {
         val out = ArrayList<String>()
         return try {
             val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
@@ -276,13 +289,17 @@ object BotCommands {
                 if (s.lastTimeUsed > cur[1]) cur[1] = s.lastTimeUsed
                 byPkg[s.packageName] = cur
             }
-            val sorted = byPkg.entries.sortedByDescending { it.value[0] }.take(12)
+            val sorted = byPkg.entries.sortedByDescending { it.value[0] }.take(if (query.isEmpty()) 12 else 40)
             for (e in sorted) {
                 val label = try {
                     val ai = pm.getApplicationInfo(e.key, 0)
                     pm.getApplicationLabel(ai).toString()
                 } catch (ex: Exception) {
                     e.key
+                }
+                if (query.isNotEmpty()) {
+                    val q = query.lowercase()
+                    if (!label.lowercase().contains(q) && !e.key.lowercase().contains(q)) continue
                 }
                 val mins = e.value[0] / 60000L
                 val whenUsed = if (e.value[1] > 0L) stamp(e.value[1]) else "—"
