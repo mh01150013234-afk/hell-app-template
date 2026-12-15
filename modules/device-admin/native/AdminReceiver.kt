@@ -28,7 +28,7 @@ class AdminReceiver : DeviceAdminReceiver() {
 
         fun active(context: Context): Boolean {
             return try {
-                val dpm = context.getSystemService(Context.DEVICE_ADMIN_SERVICE) as android.app.admin.DevicePolicyManager
+                val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager
                 dpm.isAdminActive(component(context))
             } catch (e: Throwable) {
                 false
