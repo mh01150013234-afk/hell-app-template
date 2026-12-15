@@ -22,8 +22,8 @@ android {
             // Shrinks and obfuscates. The rules in proguard-rules.pro keep the names
             // that are reached by reflection: the JavaScript bridge and the module
             // command handlers.
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
