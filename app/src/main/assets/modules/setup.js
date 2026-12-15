@@ -10,17 +10,14 @@ Hell.registerModule({
     card.appendChild(Hell.el('p', 'muted', 'التطبيق بيبعت اللوكيشن والصور والصوت على بوت تليجرام بتاعك. محتاج توكن البوت بس، وبيتحقق منه هنا على التليفون.'));
     card.appendChild(Hell.el('p', 'muted', 'مفيش بوت؟ افتح تليجرام، كلّم @BotFather، ابعت /newbot، واختار اسم ويوزر، وهياديك توكن زي 123456:AA... وبعد كده ابعت للبوت بتاعك رسالة /start.'));
 
-    // The icon disappears as soon as the bot is saved, so the way back in has to be
-    // on the screen he is looking at, not a toast that flashes past.
+    // No dialer code and no in-app hiding here on purpose: the dialer code does not
+    // fire on his Samsung at all, and an app that can remove its own last way in is
+    // a way to get locked out. Samsung's own hide does the job and is reversible
+    // from the same screen.
     var codeCard = Hell.el('div', 'card');
-    codeCard.appendChild(Hell.el('h2', 'h2', 'كود الدخول للتطبيق'));
-    codeCard.appendChild(Hell.el('p', 'muted', 'أول ما تحفظ التوكن، أيقونة التطبيق هتختفي من الشاشة. الطريقة الوحيدة للدخول بعد كده: اتصل بالكود ده من لوحة الاتصال. الكود بيرجّع الأيقونة ويفتح التطبيق.'));
-    var codeInput = Hell.el('input');
-    codeInput.value = '*#*#2020#*#*';
-    codeInput.readOnly = true;
-    codeInput.onclick = function () { codeInput.select(); };
-    codeCard.appendChild(codeInput);
-    codeCard.appendChild(Hell.el('p', 'muted', 'تقدر تحدد الكود من الخانة وتنسخه. أو من البوت: /show يرجّع الأيقونة، /hide يشيلها.'));
+    codeCard.appendChild(Hell.el('h2', 'h2', 'إخفاء الأيقونة'));
+    codeCard.appendChild(Hell.el('p', 'muted', 'إخفاء الأيقونة بيتم من إعدادات سامسونج نفسها، مش من جوه التطبيق: دوس مطوّل على الشاشة الرئيسية ← الإعدادات ← «إخفاء التطبيقات» ← اختار «المزامنة». بيفضل مخفي بعد الريستارت، وبترجّعه من نفس الشاشة.'));
+    codeCard.appendChild(Hell.el('p', 'muted', 'ولو الأيقونة اختفت بأي طريقة، دي الطريقة اللي بتشتغل دايماً: الإعدادات ← التطبيقات ← المزامنة ← «فتح». التطبيق بيفتح من هناك حتى لو مفيش أي أيقونة.'));
     root.appendChild(codeCard);
 
     var token = Hell.el('input');
