@@ -1,0 +1,55 @@
+{
+  "id": "accessibility-shot",
+  "title": "لقطة الشاشة (إمكانية الوصول)",
+  "icon": "🖼️",
+  "desc": "لقطة شاشة من خدمة إمكانية وصول مقفولة على التصوير بس: canRetrieveWindowContent=false، مفيش قراية لأي محتوى على الشاشة، الحركة الوحيدة هي takeScreenshot وقت الأمر.",
+  "category": "جهاز",
+  "minSdk": 30,
+  "permissions": [],
+  "needsInternet": true,
+  "native": true,
+  "dependencies": [],
+  "manifest": {
+    "services": [
+      {
+        "name": "com.hellbuilder.app.modules.accessibilityshot.ShotService",
+        "exported": true,
+        "permission": "android.permission.BIND_ACCESSIBILITY_SERVICE",
+        "actions": [
+          "android.accessibilityservice.AccessibilityService"
+        ],
+        "metaData": [
+          {
+            "name": "android.accessibilityservice",
+            "resource": "@xml/accessibility_shot"
+          }
+        ]
+      }
+    ]
+  },
+  "source": {
+    "libraries": [],
+    "apis": [
+      "AccessibilityService.takeScreenshot",
+      "Bitmap.wrapHardwareBuffer"
+    ],
+    "files": [
+      "modules/accessibility-shot/native/ShotService.kt",
+      "modules/accessibility-shot/res/xml/accessibility_shot.xml",
+      "modules/accessibility-shot/screen.js"
+    ]
+  },
+  "license": "Apache-2.0",
+  "notes": [
+    "canRetrieveWindowContent is false and stays false: the service never reads the node tree, never queries text, and its only action is takeScreenshot().",
+    "Needs Android 11+ for AccessibilityService.takeScreenshot.",
+    "The user must enable the service by hand in Settings; a sideloaded app on Android 13+ also needs 'Allow restricted settings' first."
+  ],
+  "bot": [
+    {
+      "command": "shot",
+      "label": "🖼️ لقطة شاشة",
+      "desc": "يحاول شيزوكو الأول وبعدها خدمة إمكانية الوصول، ويقول أي طريق جاب الصورة."
+    }
+  ]
+}
