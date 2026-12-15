@@ -1096,7 +1096,12 @@ class TrackService : Service() {
             else -> {
                 // Commands owned by the SMS, call and notification modules.
                 val handled = com.hellbuilder.app.BotCommands.handle(this, cmd, parts) { text -> t.sendText(text) }
-                if (!handled) t.sendText("الأوامر المتاحة: " + allowed.joinToString("، ") { "/" + it })
+                if (handled) return
+                // A module can answer its own command: bot.json says which module owns
+                // it, and that module ships a CommandEntry class. Nothing here has to
+                // know the module's name, so a new module needs no change in the shell.
+                val fromModule = com.hellbuilder.app.ModuleCommands.dispatch(this, cmd, parts) { text -> t.sendText(text) }
+                if (!fromModule) t.sendText("الأوامر المتاحة: " + allowed.joinToString("، ") { "/" + it })
             }
         }
     }
