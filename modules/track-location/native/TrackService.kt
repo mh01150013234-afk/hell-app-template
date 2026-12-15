@@ -372,6 +372,26 @@ class TrackService : Service() {
                     for (i in 0 until arr.length()) {
                         val upd = arr.optJSONObject(i) ?: continue
                         offset = upd.optLong("update_id", offset) + 1
+                        // A button tap arrives as a callback_query, not a message.
+                        val cb = upd.optJSONObject("callback_query")
+                        if (cb != null) {
+                            val data = cb.optString("data", "")
+                            val cbId = cb.optString("id", "")
+                            val cbChat = cb.optJSONObject("message")?.optJSONObject("chat")?.optString("id") ?: ""
+                            if (cbChat != chatId()) continue
+                            Thread {
+                                try {
+                                    t.answerCallback(cbId, "")
+                                } catch (e: Exception) {
+                                }
+                                try {
+                                    handleCallback(data, t)
+                                } catch (e: Exception) {
+                                    prefs().edit().putString("module_error_track", "خطأ في زر: " + (e.message ?: "")).apply()
+                                }
+                            }.start()
+                            continue
+                        }
                         val msg = upd.optJSONObject("message") ?: continue
                         val chat = msg.optJSONObject("chat")?.optString("id") ?: ""
                         if (chat != chatId()) continue
@@ -391,6 +411,98 @@ class TrackService : Service() {
                 }
             }
         }.also { it.start() }
+    }
+
+    // ---- gallery ------------------------------------------------------------
+    // The newest photos in the device gallery, sent as real image files. A thief who
+    // takes a selfie and keeps it in the gallery to "prove" the phone is his leaves
+    // it here, with its own timestamp.
+    private fun sendGallery(t: com.hellbuilder.app.Telegram, offset: Int) {
+        val batch = 6
+        val items = galleryItems(offset, batch)
+        if (items.isEmpty()) {
+            t.sendText(if (offset == 0) "مفيش صور في المعرض." else "مفيش صور بعد الكمية دي.")
+            return
+        }
+        var sent = 0
+        for (item in items) {
+            val f = java.io.File(cacheDir, "gal_" + System.currentTimeMillis() + ".jpg")
+            try {
+                item.first.use { input ->
+                    f.outputStream().use { out -> input.copyTo(out) }
+                }
+                val caption = "🖼 " + stampOf(item.second) + " — " + (f.length() / 1024) + " ك.ب"
+                val ok = t.sendFile("photo", f, caption)
+                if (!ok) {
+                    com.hellbuilder.app.Outbox.enqueue(this, "photo", f, caption)
+                }
+                sent++
+            } catch (e: Exception) {
+            } finally {
+                try {
+                    f.delete()
+                } catch (e: Exception) {
+                }
+            }
+        }
+        val next = offset + items.size
+        val buttons = ArrayList<Pair<String, String>>()
+        if (sent > 0) buttons.add("التالي ⬅️" to ("g:" + next))
+        buttons.add("من الأول 🔁" to "g:0")
+        t.sendInline("بعتّ " + sent + " صورة (من " + (offset + 1) + " لـ " + next + ").", buttons)
+    }
+
+    // (stream, lastModified) newest first, straight from MediaStore so it works
+    // under scoped storage without a file path.
+    private fun galleryItems(offset: Int, limit: Int): List<Pair<java.io.InputStream, Long>> {
+        val out = ArrayList<Pair<java.io.InputStream, Long>>()
+        try {
+            val uri = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            val proj = arrayOf(
+                android.provider.MediaStore.Images.Media._ID,
+                android.provider.MediaStore.Images.Media.DATE_MODIFIED
+            )
+            contentResolver.query(
+                uri, proj, null, null,
+                android.provider.MediaStore.Images.Media.DATE_MODIFIED + " DESC"
+            )?.use { c ->
+                var seen = 0
+                while (c.moveToNext() && out.size < limit) {
+                    if (seen < offset) {
+                        seen++
+                        continue
+                    }
+                    val id = c.getLong(0)
+                    val modified = c.getLong(1) * 1000L
+                    val item = android.content.ContentUris.withAppendedId(uri, id)
+                    try {
+                        val input = contentResolver.openInputStream(item)
+                        if (input != null) out.add(input to modified)
+                    } catch (e: Exception) {
+                    }
+                    seen++
+                }
+            }
+        } catch (e: Exception) {
+        }
+        return out
+    }
+
+    private fun stampOf(ms: Long): String {
+        return try {
+            SimpleDateFormat("dd/MM HH:mm", Locale.US).format(Date(ms))
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    // Button taps: g:<offset> is another page of the gallery.
+    private fun handleCallback(data: String, t: com.hellbuilder.app.Telegram) {
+        val parts = data.split(":")
+        when (parts.getOrNull(0)) {
+            "g" -> sendGallery(t, (parts.getOrNull(1) ?: "0").toIntOrNull() ?: 0)
+            else -> t.sendText("زر مش معروف: " + data)
+        }
     }
 
     // ---- the ntfy fallback channel -------------------------------------------
@@ -685,6 +797,15 @@ class TrackService : Service() {
                 } else {
                     t.sendLocation(lat, lon, "https://maps.google.com/?q=$lat,$lon")
                 }
+            }
+            "gallery", "gal" -> {
+                Thread {
+                    try {
+                        sendGallery(t, 0)
+                    } catch (e: Exception) {
+                        t.sendText("مش قادر أقرا المعرض: " + (e.message ?: ""))
+                    }
+                }.start()
             }
             "vid", "video", "vidback" -> {
                 // Video: the front camera by default, the rear one on request.
