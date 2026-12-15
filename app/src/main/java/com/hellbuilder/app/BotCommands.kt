@@ -84,6 +84,22 @@ object BotCommands {
                 } else if (arg == "on") {
                     prefs.edit().putBoolean("notif_on", true).apply()
                     send("تحويل إشعارات التطبيقات شغال.")
+                } else if (arg.toIntOrNull() != null) {
+                    val limit = (arg.toIntOrNull() ?: 10).coerceIn(1, 30)
+                    val arr = json(prefs.getString("notif_last", "[]"))
+                    if (arr.length() == 0) {
+                        send("مفيش إشعارات متسجلة. اتأكد إن الوصول للإشعارات مفتوح: تبويب «إشعارات التطبيقات» ← تفعيل.")
+                    } else {
+                        val sb = StringBuilder("آخر " + minOf(arr.length(), limit) + " إشعار (الأحدث الأول):")
+                        for (i in 0 until minOf(arr.length(), limit)) {
+                            val o = arr.optJSONObject(i) ?: continue
+                            sb.append("\n\n🔔 ").append(o.optString("app")).append(" — ").append(stamp(o.optLong("ts", 0L)))
+                            val t = o.optString("title")
+                            if (t.isNotEmpty()) sb.append("\n").append(t)
+                            sb.append("\n").append(o.optString("text").take(160))
+                        }
+                        send(clip(sb.toString()))
+                    }
                 } else if (notifAccess(context)) {
                     val on = prefs.getBoolean("notif_on", true)
                     send(if (on) "تحويل الإشعارات شغال. /notif off يوقفه." else "الوصول للإشعارات مفتوح بس التحويل متوقف. /notif on يرجعه.")
