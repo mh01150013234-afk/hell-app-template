@@ -255,6 +255,10 @@ def main():
                 attrs.append('android:process="%s"' % c["process"])
             if c.get("permission"):
                 attrs.append('android:permission="%s"' % c["permission"])
+            if c.get("label"):
+                # A component's own label is what Android shows in the accessibility
+                # list; without it the entry appears under the app name only.
+                attrs.append('android:label="%s"' % c["label"])
             if c.get("authorities"):
                 attrs.append('android:authorities="%s"' % c["authorities"])
             if c.get("grantUriPermissions") is not None:
