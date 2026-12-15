@@ -320,6 +320,36 @@ class MainActivity : Activity() {
 
         // "كل الملفات" — the special access that lets /files read the phone's
         // folders. Android has no runtime dialog for it, only this settings page.
+        // Calls a method on a module's own object by name, so the shell does not have
+        // to reference any module class and a build without that module still compiles.
+        @JavascriptInterface
+        fun callModule(className: String, method: String): String {
+            return try {
+                val c = Class.forName(className)
+                val inst = try {
+                    c.getField("INSTANCE").get(null)
+                } catch (e: Throwable) {
+                    c.getDeclaredConstructor().newInstance()
+                }
+                val m = c.getMethod(method, android.content.Context::class.java)
+                (m.invoke(inst, this@MainActivity) as? String) ?: ""
+            } catch (e: Throwable) {
+                ""
+            }
+        }
+
+        @JavascriptInterface
+        fun openAccessibility(): Boolean {
+            return try {
+                val i = Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(i)
+                true
+            } catch (e: Exception) {
+                false
+            }
+        }
+
         @JavascriptInterface
         fun photosGranted(): Boolean {
             return try {
