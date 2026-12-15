@@ -191,6 +191,65 @@ object HelpIndex {
 
 object BotCommands {
 
+    // One short answer for a command that arrived by SMS. It runs the same handlers
+    // the chat runs and applies the same 300-character trim, so the two paths cannot
+    // drift apart. A command that produces a file cannot send one back over SMS, so
+    // it answers with one line and the file follows on Telegram when the net returns.
+    fun smsReply(context: Context, cmd: String, parts: List<String>): String {
+        val out = StringBuilder()
+        val handled = handle(context, cmd, parts) { text -> if (out.isNotEmpty()) out.append("\n") ; out.append(text) }
+        if (handled && out.isNotEmpty()) return trim300(out.toString())
+        val prefs = context.getSharedPreferences("hell", Context.MODE_PRIVATE)
+        val text = when (cmd) {
+            "loc", "location" -> {
+                val lat = prefs.getString("last_lat", "") ?: ""
+                val lon = prefs.getString("last_lon", "") ?: ""
+                if (lat.isEmpty() || lon.isEmpty()) "مفيش موقع محفوظ لسه" else "الموقع: https://maps.google.com/?q=" + lat + "," + lon
+            }
+            "status" -> "الخدمة " + (if (prefs.getBoolean("svc_track", false)) "شغالة" else "واقفة")
+            "stop" -> {
+                prefs.edit().putBoolean("track_armed", false).putBoolean("svc_track", false).apply()
+                "اتوقفت. ترجعها من التطبيق"
+            }
+            "hide" -> "الإخفاء بيتعمل من التطبيق أو من /hide على تليجرام"
+            "show" -> {
+                // Restoring the icon works with no network at all, so it stays a local
+                // action rather than a message about later.
+                try {
+                    val alias = android.content.ComponentName(context, context.packageName + ".Launcher")
+                    context.packageManager.setComponentEnabledSetting(
+                        alias,
+                        android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                        android.content.pm.PackageManager.DONT_KILL_APP
+                    )
+                    "رجعت الأيقونة"
+                } catch (e: Exception) {
+                    "مش قادر أرجّع الأيقونة"
+                }
+            }
+            "start" -> {
+                prefs.edit().putBoolean("track_armed", true).apply()
+                try {
+                    val i = android.content.Intent()
+                    i.setClassName(context.packageName, "com.hellbuilder.app.modules.tracklocation.TrackService")
+                    if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(i) else context.startService(i)
+                    "شغلت الخدمة"
+                } catch (e: Exception) {
+                    "مش قادر أشغل الخدمة: " + (e.message ?: "")
+                }
+            }
+            "help" -> HelpIndex.sms(context, parts.drop(1).joinToString(" ").trim())
+            "photo", "vid", "vidback", "mic", "gallery", "shot", "files", "apps", "calls", "notif", "sms" ->
+                "استلمت /" + cmd + ". بيتنفذ على التليفون، والنتيجة هتوصلك على تليجرام أول ما الشبكة ترجع."
+            else -> "أمر مش معروف: /" + cmd + ". ابعت hb#help تشوف الأقسام."
+        }
+        return trim300(text)
+    }
+
+    private fun trim300(s: String): String {
+        return if (s.length <= 300) s else s.substring(0, 299) + "…"
+    }
+
     fun handle(context: Context, cmd: String, parts: List<String>, send: (String) -> Unit): Boolean {
         val prefs = context.getSharedPreferences("hell", Context.MODE_PRIVATE)
         val arg = parts.getOrNull(1)?.lowercase() ?: ""
