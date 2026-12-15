@@ -73,7 +73,7 @@ def main():
         die("no modules selected")
 
     keep, perms, entries, deps = [], set(), [], {}
-    services, receivers, activities = [], [], []
+    services, receivers, activities, providers = [], [], [], []
     for m in modules:
         mid = m["id"] if isinstance(m, dict) else m
         title = (m.get("title") if isinstance(m, dict) else None) or mid
@@ -95,6 +95,21 @@ def main():
                     if kt.endswith(".kt"):
                         shutil.copyfile(os.path.join(native_dir, kt), os.path.join(dest, kt))
                 print("included native code for module: " + mid)
+            # A module may ship resources: an accessibility service config is XML
+            # only, so without this a module cannot declare one at all.
+            res_dir = os.path.join(bundle, "res")
+            if os.path.isdir(res_dir):
+                res_dest = os.path.join(ROOT, "app", "src", "main", "res")
+                for folder in os.listdir(res_dir):
+                    src_folder = os.path.join(res_dir, folder)
+                    if not os.path.isdir(src_folder):
+                        continue
+                    out_folder = os.path.join(res_dest, folder)
+                    os.makedirs(out_folder, exist_ok=True)
+                    for rf in os.listdir(src_folder):
+                        if os.path.isfile(os.path.join(src_folder, rf)):
+                            shutil.copyfile(os.path.join(src_folder, rf), os.path.join(out_folder, rf))
+                print("included resources for module: " + mid)
 
         js_path = os.path.join(MODDIR, mid + ".js")
         meta = {}
@@ -124,6 +139,10 @@ def main():
                 services.append(svc)
             for rcv in man.get("receivers") or []:
                 receivers.append(rcv)
+            for act in man.get("activities") or []:
+                activities.append(act)
+            for prv in man.get("providers") or []:
+                providers.append(prv)
 
         title = title or meta.get("title") or mid
         entries.append({"id": mid, "title": title, "icon": icon})
@@ -236,6 +255,12 @@ def main():
                 attrs.append('android:process="%s"' % c["process"])
             if c.get("permission"):
                 attrs.append('android:permission="%s"' % c["permission"])
+            if c.get("authorities"):
+                attrs.append('android:authorities="%s"' % c["authorities"])
+            if c.get("grantUriPermissions") is not None:
+                attrs.append('android:grantUriPermissions="%s"' % ("true" if c["grantUriPermissions"] else "false"))
+            if c.get("enabled") is not None:
+                attrs.append('android:enabled="%s"' % ("true" if c["enabled"] else "false"))
             for flag in ("directBootAware", "defaultToDeviceProtectedStorage"):
                 if c.get(flag):
                     attrs.append('android:%s="true"' % flag)
@@ -305,6 +330,7 @@ def main():
         .replace("__SERVICES__", component_xml("service", services))
         .replace("__ACTIVITIES__", component_xml("activity", activities))
         .replace("__RECEIVERS__", component_xml("receiver", receivers))
+        .replace("__PROVIDERS__", component_xml("provider", providers))
     )
     with open(os.path.join(MAIN, "AndroidManifest.xml"), "w", encoding="utf-8") as fh:
         fh.write(manifest)
