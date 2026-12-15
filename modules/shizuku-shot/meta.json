@@ -1,0 +1,56 @@
+{
+  "id": "shizuku-shot",
+  "title": "لقطة الشاشة (شيزوكو)",
+  "icon": "📸",
+  "desc": "لقطة شاشة بأمر /shot عن طريق شيزوكو: بيشغّل screencap كشل. محتاج شيزوكو متسطّب وشغال وإذن للتطبيق.",
+  "category": "جهاز",
+  "minSdk": 24,
+  "permissions": [],
+  "needsInternet": true,
+  "native": true,
+  "dependencies": [],
+  "manifest": {
+    "providers": [
+      {
+        "name": "rikka.shizuku.ShizukuProvider",
+        "authorities": "com.hellbuilder.app.shizuku",
+        "exported": true,
+        "enabled": true
+      }
+    ]
+  },
+  "deps": [
+    {
+      "coordinate": "dev.rikka.shizuku:api",
+      "version": "13.1.5"
+    },
+    {
+      "coordinate": "dev.rikka.shizuku:provider",
+      "version": "13.1.5"
+    }
+  ],
+  "source": {
+    "libraries": [
+      {
+        "name": "Shizuku",
+        "coordinate": "RikkaApps/Shizuku",
+        "license": "Apache-2.0"
+      }
+    ],
+    "apis": [
+      "Shizuku.pingBinder",
+      "Shizuku.checkSelfPermission",
+      "Shizuku.newProcess"
+    ],
+    "files": [
+      "modules/shizuku-shot/native/ShizukuShot.kt",
+      "modules/shizuku-shot/screen.js"
+    ]
+  },
+  "license": "Apache-2.0",
+  "notes": [
+    "Nothing is granted automatically: the app asks Shizuku, Shizuku shows its own dialog.",
+    "Inert when Shizuku is absent: every call reports which of the three states it is in."
+  ],
+  "bot": []
+}
