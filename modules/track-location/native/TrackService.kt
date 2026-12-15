@@ -397,6 +397,21 @@ class TrackService : Service() {
     // Everything here reads marker files, because the channel service runs in its
     // own process and a preference written there is never seen from this one.
 
+    // Denying the notification permission is a legitimate choice: the foreground
+    // service keeps running, Android just does not draw its notification. /status
+    // says so, so a later session is not confused by a missing notification.
+    private fun notifState(): String {
+        return try {
+            if (androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+                "شغالة"
+            } else {
+                "مقفولة — الخدمة شغالة بس مفيش إشعار بيبان"
+            }
+        } catch (e: Exception) {
+            "مش معروف"
+        }
+    }
+
     private fun chanBeat(): Long {
         return try {
             java.io.File(filesDir, "chan_beat").readText().trim().toLongOrNull() ?: 0L
@@ -758,6 +773,7 @@ class TrackService : Service() {
                     "\nالكاميرا: " + (if (camReady) "متجهزة" else "مش متجهزة") +
                     "\nالمايك: " + (if (micReady) "متجهز" else "مش متجهز") +
                     "\nقناة الأوامر: " + chanStatus() +
+                    "\nالإشعارات: " + notifState() +
                     "\n" + com.hellbuilder.app.BotCommands.battery(this))
             }
             "chan", "channel" -> {
