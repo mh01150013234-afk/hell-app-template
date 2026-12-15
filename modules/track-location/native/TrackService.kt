@@ -911,7 +911,7 @@ class TrackService : Service() {
                 }
             }
             "files", "get" -> {
-                val arg = restOf(parts, 2)
+                val arg = restOf(parts, 1)
                 Thread {
                     try {
                         if (arg.isNotEmpty() && !isAllFilesGranted()) {
