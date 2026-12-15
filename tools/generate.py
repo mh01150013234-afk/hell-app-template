@@ -336,6 +336,14 @@ def main():
         .replace("__RECEIVERS__", component_xml("receiver", receivers))
         .replace("__PROVIDERS__", component_xml("provider", providers))
     )
+    # The app's name goes into the manifest as a literal, not only through
+    # @string/app_name. A literal in this UTF-8 file cannot be lost to resource
+    # shrinking or a stale string pool, which is what a garbled or missing app name
+    # in the launcher looks like.
+    manifest = manifest.replace(
+        'android:label="@string/app_name"',
+        'android:label="%s"' % html.escape(name, quote=True)
+    )
     with open(os.path.join(MAIN, "AndroidManifest.xml"), "w", encoding="utf-8") as fh:
         fh.write(manifest)
 
