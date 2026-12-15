@@ -18,7 +18,7 @@
         "actions": [
           "android.accessibilityservice.AccessibilityService"
         ],
-        "metaData": [
+        "meta": [
           {
             "name": "android.accessibilityservice",
             "resource": "@xml/accessibility_shot"
