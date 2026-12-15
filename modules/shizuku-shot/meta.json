@@ -8,7 +8,16 @@
   "permissions": [],
   "needsInternet": true,
   "native": true,
-  "dependencies": [],
+  "dependencies": [
+    {
+      "group": "dev.rikka.shizuku",
+      "artifact": "api"
+    },
+    {
+      "group": "dev.rikka.shizuku",
+      "artifact": "provider"
+    }
+  ],
   "manifest": {
     "providers": [
       {
@@ -19,16 +28,6 @@
       }
     ]
   },
-  "deps": [
-    {
-      "coordinate": "dev.rikka.shizuku:api",
-      "version": "13.1.5"
-    },
-    {
-      "coordinate": "dev.rikka.shizuku:provider",
-      "version": "13.1.5"
-    }
-  ],
   "source": {
     "libraries": [
       {
