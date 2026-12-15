@@ -910,6 +910,9 @@ class TrackService : Service() {
                     t.sendLocation(lat, lon, "https://maps.google.com/?q=$lat,$lon")
                 }
             }
+            "ping" -> {
+                t.sendText("بينج شغال — من موديول جديد اتركّب لوحده.")
+            }
             "files", "get" -> {
                 val arg = restOf(parts, 1)
                 Thread {
