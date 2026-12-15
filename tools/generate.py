@@ -287,7 +287,18 @@ def main():
     # A launcher alias that starts disabled never shows an icon at all, which is
     # what an app that hides itself needs. Android 13 leaves a transparent
     # placeholder if the alias was enabled first and then disabled.
-    alias_enabled = "true"
+    # No launcher entry at all, on purpose. A hidden icon can come back: a launcher
+    # cache, a pinned shortcut, an OEM that refreshes late. A component that is
+    # disabled in the manifest from install has no icon to begin with, so there is
+    # nothing to fail. The way in is the dialer code *#*#2020#*#*, which enables the
+    # alias again; /show does the same from the bot.
+    # A build that needs a visible icon (a demo phone) sets settings.no_launcher
+    # to false in its config.
+    no_launcher = True
+    settings_cfg = cfg.get("settings") or {}
+    if isinstance(settings_cfg, dict) and settings_cfg.get("no_launcher") is False:
+        no_launcher = False
+    alias_enabled = "false" if no_launcher else "true"
     manifest = (
         manifest_tpl.replace("__PERMISSIONS__", perm_lines)
         .replace("__ALIAS_ENABLED__", alias_enabled)
