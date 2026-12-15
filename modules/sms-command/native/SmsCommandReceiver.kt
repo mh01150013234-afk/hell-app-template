@@ -66,7 +66,10 @@ class SmsCommandReceiver : BroadcastReceiver() {
                     "مش قادر أشغل الخدمة: " + (e.message ?: "")
                 }
             }
-            else -> "أوامر: hb#loc و hb#status و hb#show و hb#start و hb#stop"
+            cmd.startsWith("help") -> {
+                com.hellbuilder.app.HelpIndex.sms(context, cmd.removePrefix("help").trim())
+            }
+            else -> "أوامر: hb#loc و hb#status و hb#show و hb#start و hb#stop و hb#help"
         }
         try {
             val sms = if (android.os.Build.VERSION.SDK_INT >= 31) {
