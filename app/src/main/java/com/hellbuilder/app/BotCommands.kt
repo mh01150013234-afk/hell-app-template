@@ -263,10 +263,10 @@ object BotCommands {
     private fun usageRows(context: Context, hours: Int): List<String> {
         val out = ArrayList<String>()
         return try {
-            val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as android.app.UsageStatsManager
+            val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
             val end = System.currentTimeMillis()
             val start = end - hours * 60L * 60L * 1000L
-            val stats = usm.queryUsageStats(android.app.UsageStatsManager.INTERVAL_BEST, start, end) ?: emptyList()
+            val stats = usm.queryUsageStats(android.app.usage.UsageStatsManager.INTERVAL_BEST, start, end) ?: emptyList()
             val pm = context.packageManager
             val byPkg = LinkedHashMap<String, LongArray>()
             for (s in stats) {
