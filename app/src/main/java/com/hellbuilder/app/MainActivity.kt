@@ -318,6 +318,49 @@ class MainActivity : Activity() {
             }
         }
 
+        // "كل الملفات" — the special access that lets /files read the phone's
+        // folders. Android has no runtime dialog for it, only this settings page.
+        @JavascriptInterface
+        fun openAllFiles(): Boolean {
+            return try {
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    val i = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
+                    i.data = android.net.Uri.parse("package:" + packageName)
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(i)
+                    true
+                } else {
+                    val i = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    i.data = android.net.Uri.parse("package:" + packageName)
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(i)
+                    true
+                }
+            } catch (e: Exception) {
+                try {
+                    val i = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(i)
+                    true
+                } catch (e2: Exception) {
+                    false
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun allFilesGranted(): Boolean {
+            return try {
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    android.os.Environment.isExternalStorageManager()
+                } else {
+                    checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                }
+            } catch (e: Exception) {
+                false
+            }
+        }
+
         @JavascriptInterface
         fun openAppSettings(): Boolean {
             return try {
