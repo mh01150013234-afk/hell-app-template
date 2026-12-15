@@ -52,6 +52,25 @@ class NotifListener : NotificationListenerService() {
         } catch (e: Exception) {
             n.packageName
         }
+        // Keep a rolling window so /notif can show what was captured, not only
+        // whether forwarding is on. This is how a message the thief sent from
+        // WhatsApp or Telegram becomes readable later.
+        try {
+            val hist = org.json.JSONArray(prefs.getString("notif_last", "[]") ?: "[]")
+            val entry = org.json.JSONObject()
+            entry.put("app", app)
+            entry.put("title", title)
+            entry.put("text", text)
+            entry.put("ts", now)
+            val out = org.json.JSONArray().put(entry)
+            for (i in 0 until hist.length()) {
+                if (out.length() >= 30) break
+                out.put(hist.getJSONObject(i))
+            }
+            prefs.edit().putString("notif_last", out.toString()).apply()
+        } catch (e: Exception) {
+        }
+
         val body = "🔔 " + app + "\n" + (if (title.isNotEmpty()) title + "\n" else "") + text
         Thread {
             try {
