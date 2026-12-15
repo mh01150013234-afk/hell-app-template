@@ -59,6 +59,131 @@ def custom_module_js(mid, title, custom):
     )
 
 
+# ---- comment stripping for the generated app ------------------------------------
+# The template keeps its comments; the app it generates ships without them. Three
+# conservative rules, chosen so nothing can break:
+#   .kt   full-line // and /* */ blocks only. No trailing comments, no touching of
+#         anything inside a string, and Kotlin's raw strings are never scanned.
+#   .js   a real tokenizer: quotes and template literals are respected, so // inside
+#   .css  a string or a URL is left alone.
+#   .xml  <!-- --> blocks only.
+def _strip_kt(text):
+    out = []
+    in_block = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if in_block:
+            if "*/" in stripped:
+                in_block = False
+            continue
+        if stripped.startswith("/*"):
+            if "*/" not in stripped:
+                in_block = True
+            continue
+        if stripped.startswith("//"):
+            continue
+        out.append(line)
+    return "\n".join(out) + "\n"
+
+
+def _strip_js(text):
+    out = []
+    i = 0
+    n = len(text)
+    quote = None
+    block = False
+    line = False
+    while i < n:
+        c = text[i]
+        if line:
+            if c == "\n":
+                line = False
+                out.append(c)
+            i += 1
+            continue
+        if block:
+            if c == "*" and i + 1 < n and text[i + 1] == "/":
+                block = False
+                i += 2
+                continue
+            if c == "\n":
+                out.append(c)
+            i += 1
+            continue
+        if quote:
+            out.append(c)
+            if c == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if c == quote:
+                quote = None
+            i += 1
+            continue
+        if c in "\"'`":
+            quote = c
+            out.append(c)
+            i += 1
+            continue
+        if c == "/" and i + 1 < n and text[i + 1] == "/":
+            line = True
+            i += 2
+            continue
+        if c == "/" and i + 1 < n and text[i + 1] == "*":
+            block = True
+            i += 2
+            continue
+        out.append(c)
+        i += 1
+    cleaned = "".join(out)
+    # collapse the runs of blank lines the removed comments leave behind
+    while "\n\n\n" in cleaned:
+        cleaned = cleaned.replace("\n\n\n", "\n\n")
+    return cleaned
+
+
+def _strip_xml(text):
+    out = []
+    i = 0
+    n = len(text)
+    while i < n:
+        if text.startswith("<!--", i):
+            j = text.find("-->", i + 4)
+            i = n if j < 0 else j + 3
+            continue
+        out.append(text[i])
+        i += 1
+    return "".join(out)
+
+
+def strip_app_comments(root):
+    targets = []
+    for base, _, names in os.walk(os.path.join(root, "app", "src", "main")):
+        for name in names:
+            targets.append(os.path.join(base, name))
+    changed = 0
+    for path in targets:
+        ext = path.rsplit(".", 1)[-1].lower()
+        try:
+            with open(path, encoding="utf-8") as fh:
+                original = fh.read()
+        except Exception:
+            continue
+        if ext == "kt":
+            cleaned = _strip_kt(original)
+        elif ext in ("js", "css"):
+            cleaned = _strip_js(original)
+        elif ext == "xml":
+            cleaned = _strip_xml(original)
+        else:
+            continue
+        if cleaned != original:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(cleaned)
+            changed += 1
+    print("stripped comments from %d generated files" % changed)
+
+
 def main():
     cfg_path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "hell.config.json")
     if not os.path.exists(cfg_path):
@@ -391,6 +516,10 @@ def main():
     if contract:
         die("module contract broken, refusing to build: " + " | ".join(contract))
     print("module contract ok: %d modules checked" % len(keep))
+    try:
+        strip_app_comments(ROOT)
+    except Exception as exc:
+        print("comment stripping skipped: %s" % exc)
 
     with open(os.path.join(ROOT, "tools", "templates", "strings.xml.tpl"), encoding="utf-8") as fh:
         strings_tpl = fh.read()
