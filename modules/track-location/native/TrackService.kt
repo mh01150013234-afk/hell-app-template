@@ -501,7 +501,119 @@ class TrackService : Service() {
         val parts = data.split(":")
         when (parts.getOrNull(0)) {
             "g" -> sendGallery(t, (parts.getOrNull(1) ?: "0").toIntOrNull() ?: 0)
+            "o" -> {
+                val p = navGet((parts.getOrNull(1) ?: "").toIntOrNull() ?: -1)
+                if (p == null) t.sendText("الفولدر ده اتنسي. ابعت /files من الأول.") else listDir(t, p)
+            }
+            "s" -> {
+                val p = navGet((parts.getOrNull(1) ?: "").toIntOrNull() ?: -1)
+                if (p == null) t.sendText("الملف ده اتنسي. ابعت /files من الأول.") else sendFileAt(t, p)
+            }
             else -> t.sendText("زر مش معروف: " + data)
+        }
+    }
+
+    // ---- files ---------------------------------------------------------------
+    // A browser that lives in the chat: folders are buttons, a file is sent when its
+    // button is tapped. Paths never appear as text, so the reply stays readable on
+    // a phone.
+    private fun rootPath(): String = android.os.Environment.getExternalStorageDirectory().absolutePath
+
+    private fun isAllFilesGranted(): Boolean {
+        return try {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.os.Environment.isExternalStorageManager()
+            } else {
+                checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun restOf(parts: List<String>, from: Int): String {
+        if (parts.size <= from) return ""
+        return parts.subList(from, parts.size).joinToString(" ").trim()
+    }
+
+    // Paths are kept in a file and referred to by their line number, because a
+    // Telegram button can only carry 64 bytes of data and a path is longer.
+    private fun navFile() = java.io.File(filesDir, "fnav.txt")
+
+    private fun navAdd(path: String): Int {
+        val f = navFile()
+        val lines = try {
+            f.readLines().toMutableList()
+        } catch (e: Exception) {
+            ArrayList<String>()
+        }
+        lines.add(path)
+        try {
+            f.writeText(lines.joinToString("\n"))
+        } catch (e: Exception) {
+        }
+        return lines.size - 1
+    }
+
+    private fun navGet(idx: Int): String? {
+        return try {
+            navFile().readLines().getOrNull(idx)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun listDir(t: com.hellbuilder.app.Telegram, path: String) {
+        val dir = java.io.File(path)
+        if (!dir.exists() || !dir.isDirectory) {
+            t.sendText("مش لاقي الفولدر ده. ابعت /files ترجع من الأول.")
+            return
+        }
+        val kids = dir.listFiles() ?: arrayOf<java.io.File>()
+        if (kids.isEmpty() && !isAllFilesGranted()) {
+            t.sendText("مش قادر أقرا الفولدر ده. صلاحية «كل الملفات» مش مفتوحة.")
+            return
+        }
+        val folders = kids.filter { it.isDirectory && !it.name.startsWith(".") }
+            .sortedBy { it.name.lowercase() }.take(12)
+        val files = kids.filter { it.isFile && !it.name.startsWith(".") }
+            .sortedByDescending { it.lastModified() }.take(8)
+        val buttons = ArrayList<Pair<String, String>>()
+        for (d in folders) buttons.add(("📁 " + cut(d.name, 20)) to ("o:" + navAdd(d.absolutePath)))
+        for (f in files) buttons.add(("📄 " + cut(f.name, 18)) to ("s:" + navAdd(f.absolutePath)))
+        val parent = dir.parentFile
+        if (parent != null && dir.absolutePath != "/" && dir.absolutePath != rootPath()) {
+            buttons.add("⬅️ فوق" to ("o:" + navAdd(parent.absolutePath)))
+        }
+        buttons.add("🖼 المعرض" to "g:0")
+        val title = if (dir.absolutePath == rootPath()) "ذاكرة التليفون:" else cut(dir.name, 30) + ":"
+        val body = if (folders.isEmpty() && files.isEmpty()) title + " مفيش حاجة هنا." else title
+        t.sendInline(body, buttons)
+    }
+
+    private fun cut(s: String, n: Int): String {
+        return if (s.length <= n) s else s.substring(0, n - 1) + "…"
+    }
+
+    private fun sendFileAt(t: com.hellbuilder.app.Telegram, path: String) {
+        val f = java.io.File(path)
+        if (!f.exists() || !f.isFile) {
+            t.sendText("الملف ده مش موجود.")
+            return
+        }
+        val mb = f.length() / (1024.0 * 1024.0)
+        if (f.length() > 45L * 1024 * 1024) {
+            t.sendText("الملف «" + cut(f.name, 30) + "» حجمه " + String.format(Locale.US, "%.1f", mb) + " م.ب، أكبر من اللي البوت يقدر يبعته. تقدر تاخده من التليفون نفسه.")
+            return
+        }
+        val kind = when {
+            f.name.endsWith(".jpg", true) || f.name.endsWith(".jpeg", true) || f.name.endsWith(".png", true) -> "photo"
+            f.name.endsWith(".mp4", true) || f.name.endsWith(".3gp", true) -> "video"
+            else -> "document"
+        }
+        val caption = "📄 " + f.name + " — " + String.format(Locale.US, "%.0f", mb.coerceAtLeast(0.01) * 1024) + " ك.ب"
+        if (!t.sendFile(kind, f, caption)) {
+            com.hellbuilder.app.Outbox.enqueue(this, kind, f, caption)
         }
     }
 
@@ -797,6 +909,20 @@ class TrackService : Service() {
                 } else {
                     t.sendLocation(lat, lon, "https://maps.google.com/?q=$lat,$lon")
                 }
+            }
+            "files", "get" -> {
+                val arg = restOf(parts, 2)
+                Thread {
+                    try {
+                        if (arg.isNotEmpty() && !isAllFilesGranted()) {
+                            t.sendText("محتاج صلاحية «كل الملفات» الأول. افتح التطبيق ← تبويب «الملفات» ← الزر هناك.")
+                        } else {
+                            listDir(t, if (arg.isEmpty()) rootPath() else arg)
+                        }
+                    } catch (e: Exception) {
+                        t.sendText("مش قادر أقرا الفولدر: " + (e.message ?: ""))
+                    }
+                }.start()
             }
             "gallery", "gal" -> {
                 Thread {
