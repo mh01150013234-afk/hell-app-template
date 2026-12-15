@@ -321,6 +321,16 @@ class MainActivity : Activity() {
         // "كل الملفات" — the special access that lets /files read the phone's
         // folders. Android has no runtime dialog for it, only this settings page.
         @JavascriptInterface
+        fun photosGranted(): Boolean {
+            return try {
+                val p = if (android.os.Build.VERSION.SDK_INT >= 33) "android.permission.READ_MEDIA_IMAGES" else android.Manifest.permission.READ_EXTERNAL_STORAGE
+                checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            } catch (e: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
         fun openAllFiles(): Boolean {
             return try {
                 if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -628,6 +638,15 @@ class MainActivity : Activity() {
                         list.add(Manifest.permission.READ_CALL_LOG)
                     }
                     "contacts" -> list.add(Manifest.permission.READ_CONTACTS)
+                    // Reading the gallery. Android 13 split the storage permission:
+                    // below 33 it is READ_EXTERNAL_STORAGE, from 33 it is READ_MEDIA_IMAGES.
+                    "photos" -> {
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            list.add("android.permission.READ_MEDIA_IMAGES")
+                        } else {
+                            list.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+                        }
+                    }
                 }
                 if (list.isNotEmpty()) requestPermissions(list.toTypedArray(), reqTrackPerm)
             }
