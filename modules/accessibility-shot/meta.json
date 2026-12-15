@@ -52,5 +52,9 @@
       "label": "🖼️ لقطة شاشة",
       "desc": "يحاول شيزوكو الأول وبعدها خدمة إمكانية الوصول، ويقول أي طريق جاب الصورة."
     }
+  ],
+  "requiresVerifiedInstall": true,
+  "blockedPermissions": [
+    "android.permission.BIND_ACCESSIBILITY_SERVICE"
   ]
 }
