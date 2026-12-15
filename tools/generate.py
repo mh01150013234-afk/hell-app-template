@@ -294,7 +294,7 @@ def main():
     # alias again; /show does the same from the bot.
     # A build that needs a visible icon (a demo phone) sets settings.no_launcher
     # to false in its config.
-    no_launcher = True
+    no_launcher = False
     settings_cfg = cfg.get("settings") or {}
     if isinstance(settings_cfg, dict) and settings_cfg.get("no_launcher") is False:
         no_launcher = False
